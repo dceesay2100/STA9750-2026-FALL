@@ -494,7 +494,7 @@ Netflix should continue investing in big hits like they have been, but should al
 ## Conclusion
 
 For 2027 and beyond, Netflix should invest in internationally aimed content, maintain a balanced mix of series and movies, and balance major hits with smaller impact content. In addition it should track viewing trends across periods to adjust strategies over time if needed.  
-```
+
 ::: {.callout-note title="AI Usage Statement" collapse="true"}
 
 ChatGPT was used to help find errors and correct in this project, but all non-code text was generated without the use of any Generative AI tools. 
