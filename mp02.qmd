@@ -1,5 +1,1271 @@
 ---
-title: "Mini-Project Placeholder"
+title: "mp02.qmd"
 ---
 
-This is a placeholder for STA9750 Mini-Project 2. Check back soon for more!
+## Data Acquisition: State Electricity Profiles
+
+```{r}
+library(tidyverse)
+library(stringr)
+library(httr2)
+library(rvest)
+library(gt)
+
+get_eia_sep <- function(state, abbr){
+    library(tidyverse)
+    library(stringr)
+    library(httr2)
+    library(rvest)
+    library(fs)
+  
+    state_formatted <- str_to_lower(state) |> str_replace_all("\\s", "")
+    
+    dir_name <- fs::path("data", "mp02")
+    file_name <- fs::path(dir_name, state_formatted)
+    
+    fs::dir_create(dir_name, recurse=TRUE)
+    
+    if(!fs::file_exists(file_name)){
+        BASE_URL <- "https://www.eia.gov"
+        RESPONSE <- request(BASE_URL) |> 
+          req_url_path("electricity", 
+                       "state", 
+                       state_formatted) |>
+          req_headers(
+            `User-Agent` = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:149.0) Gecko/20100101 Firefox/149.0"
+            ) |>   
+          req_retry(
+                max_tries = 4, 
+          ) |>
+          req_perform(file_name)
+    
+        resp_check_status(RESPONSE)
+    }
+    
+    TABLE <- read_html(file_name) |> 
+        html_element("table") |> 
+        html_table() |>
+        mutate(Item = str_to_lower(Item))
+    
+    if("U.S. rank" %in% colnames(TABLE)){
+        TABLE <- TABLE |> rename(Rank = `U.S. rank`)
+    }
+    
+    CO2_MWh <- TABLE |> 
+        filter(Item == "carbon dioxide (lbs/mwh)") |>
+        pull(Value) |> 
+        str_replace_all(",", "") |>
+        as.numeric()
+    
+    PRIMARY <- TABLE |> 
+        filter(Item == "primary energy source") |> 
+        pull(Rank)
+    
+    RATE <- TABLE |>
+        filter(Item == "average retail price (cents/kwh)") |>
+        pull(Value) |>
+        as.numeric()
+    
+    GENERATION_MWh <- TABLE |>
+        filter(Item == "net generation (megawatthours)") |>
+        pull(Value) |>
+        str_replace_all(",", "") |>
+        as.numeric()
+    
+    data.frame(CO2_MWh               = CO2_MWh, 
+               primary_source        = PRIMARY,
+               electricity_price_MWh = RATE * 10, # / 100 cents to dollars &
+               # * 1000 kWh to MWH 
+               generation_MWh        = GENERATION_MWh, 
+               state                 = state, 
+               abbreviation          = abbr
+    )
+}
+
+EIA_SEP_REPORT <- map2(state.name, state.abb, get_eia_sep) |> list_rbind()
+
+
+```
+
+```{r}
+# Check dataset dimensions
+dim(EIA_SEP_REPORT)
+
+# Display the first six rows
+head(EIA_SEP_REPORT)
+
+# Examine column names and data types
+glimpse(EIA_SEP_REPORT)
+
+# Check for missing values
+colSums(is.na(EIA_SEP_REPORT))
+```
+
+```{r}
+load_ntd_energy <- function(){
+  library(readxl)
+  library(httr2)
+  library(tidyverse)
+  library(fs)
+  
+  # Create 'data/mp02' directory if not already present
+  DATA_DIR <- fs::path("data", "mp02")
+  fs::dir_create(DATA_DIR, recurse=TRUE)
+
+  NTD_ENERGY_FILE <- fs::path(DATA_DIR, "2025_ntd_energy.xlsx")
+
+  if(!fs::file_exists(NTD_ENERGY_FILE)){
+    library(httr2)
+  
+    request("https://www.transit.dot.gov/") |>
+      req_url_path("sites",
+                   "fta.dot.gov",
+                   "files",
+                   "2026-09",
+                   "2025 Energy Consumption_260806.xlsx") |> 
+      req_headers(
+        `User-Agent` = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:149.0) Gecko/20100101 Firefox/149.0") |> 
+      req_perform(NTD_ENERGY_FILE)
+  }
+  
+  if(file.info(NTD_ENERGY_FILE)$size < 1e4){
+        cat("I was unable to download the NTD Energy File. Please try again.\n")
+        stop("Download failed. Please delete the corrupted file by running `unlink('data/mp02/2025_ntd_energy.xlsx')` and try again.")
+    }
+
+  to_numeric_fill_0 <- function(x){
+    x <- if_else(x == "-", NA, x)
+    replace_na(as.numeric(x), 0)
+  }
+
+  read_excel(NTD_ENERGY_FILE) |> 
+    select(-c(`Reporter Type`, 
+              `Reporting Module`, 
+              `Gallons of Other Fuel`, 
+              `Other Fuel Description`)) |>
+    mutate(across(-c(`Agency Name`, 
+                     `Mode`,
+                     `TOS`), 
+                  to_numeric_fill_0)) |>
+    group_by(`NTD ID`, `Mode`, `Agency Name`) |>
+    summarize(across(where(is.numeric), sum), 
+              .groups = "keep") |>
+    mutate(ENERGY = sum(c_across(c(where(is.numeric))))) |>
+    filter(ENERGY > 0) |>
+    select(-ENERGY) |>
+    ungroup()
+}
+
+NTD_ENERGY <- load_ntd_energy()
+```
+
+```{r}
+load_ntd_service <- function(){
+  library(httr2)
+  library(tidyverse)
+  library(fs)
+  
+  # Create 'data/mp02' directory if not already present
+  DATA_DIR <- fs::path("data", "mp02")
+  fs::dir_create(DATA_DIR, recurse=TRUE)
+
+  NTD_SERVICE_FILE <- fs::path(DATA_DIR, "2025_ntd_service.csv")
+
+  if(!fs::file_exists(NTD_SERVICE_FILE)){
+    library(httr2)
+  
+    request("https://data.transportation.gov/resource/4fir-qbim.csv") |>
+      req_url_query(`$query`=paste(
+        "SELECT  `_5_digit_ntd_id` AS `NTD_ID`", 
+        "`max_agency` AS `AGENCY`",
+        "`max_reporter_type` AS `reporter_type`",
+        "`max_organization_type` AS `organization_type`",
+        "`max_city` AS `city`",
+        "`max_state` AS `state`",
+        "`mode`",
+        "`type_of_service`",
+        "`max_primary_uza_code` as `uza_code`",
+        "`max_primary_uza_name` as `uza_name`",
+        "`max_primary_uza_area_sq_miles` as `uza_sq_miles`",
+        "`max_primary_uza_population` as `uza_population`",
+        "`max_service_area_sq_miles` as `service_area_sq_miles`",
+        "`max_service_area_population` as `service_area_population`",
+        "`questionable_record` as `flagged_likely_inaccurate`",
+        "`sum_unlinked_passenger_trips_upt` as `total_upt`",
+        "`sum_passenger_miles` WHERE caseless_one_of(`report_year`, '2025') limit 50000", 
+        sep=",")) |>
+      req_headers(
+        `User-Agent` = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:149.0) Gecko/20100101 Firefox/149.0") |> 
+      req_perform(NTD_SERVICE_FILE)
+  }
+  
+  if(file.info(NTD_SERVICE_FILE)$size < 1e4){
+        cat("I was unable to download the NTD Service File. Please try again.\n")
+        stop("Download failed. Please delete the corrupted file by running `unlink('data/mp02/2025_ntd_service.xlsx')` and try again.")
+    }
+
+  read_csv(NTD_SERVICE_FILE) |>
+    mutate(flagged_likely_inaccurate = !is.na(flagged_likely_inaccurate))
+}
+
+NTD_SERVICE <- load_ntd_service()
+```
+
+
+## Data Cleaning and Preparation
+```{r}
+# Examine EIA dataset
+glimpse(EIA_SEP_REPORT)
+summary(EIA_SEP_REPORT)
+
+# Examine NTD Energy dataset
+glimpse(NTD_ENERGY)
+summary(NTD_ENERGY)
+
+# Examine NTD Service dataset
+glimpse(NTD_SERVICE)
+summary(NTD_SERVICE)
+```
+
+# Find unique mode codes in NTD Energy
+```{r}
+NTD_ENERGY |>
+  distinct(Mode) |>
+  arrange(Mode)
+```
+
+
+# Find unique mode codes in NTD Service
+```{r}
+NTD_SERVICE |>
+  distinct(mode) |>
+  arrange(mode)
+```
+
+# Recode NTD Energy mode codes
+```{r}
+NTD_ENERGY <- NTD_ENERGY |>
+  mutate(Mode = recode_values(Mode,
+    "AR" ~ "Alaska Railroad",
+    "CB" ~ "Commuter Bus",
+    "CC" ~ "Cable Car",
+    "CR" ~ "Commuter Rail",
+    "DR" ~ "Demand Response",
+    "FB" ~ "Ferryboat",
+    "HR" ~ "Heavy Rail",
+    "IP" ~ "Inclined Plane",
+    "LR" ~ "Light Rail",
+    "MB" ~ "Bus",
+    "MG" ~ "Monorail/Automated Guideway",
+    "RB" ~ "Bus Rapid Transit",
+    "SR" ~ "Streetcar Rail",
+    "TB" ~ "Trolleybus",
+    "TR" ~ "Aerial Tramway",
+    "VP" ~ "Vanpool",
+    "YR" ~ "Hybrid Rail",
+    default = "Unknown"
+  ))
+```
+
+# Recode NTD Service mode codes
+```{r}
+NTD_SERVICE <- NTD_SERVICE |>
+  mutate(mode = recode_values(mode,
+    "AR" ~ "Alaska Railroad",
+    "CB" ~ "Commuter Bus",
+    "CC" ~ "Cable Car",
+    "CR" ~ "Commuter Rail",
+    "DR" ~ "Demand Response",
+    "FB" ~ "Ferryboat",
+    "HR" ~ "Heavy Rail",
+    "IP" ~ "Inclined Plane",
+    "LR" ~ "Light Rail",
+    "MB" ~ "Bus",
+    "MG" ~ "Monorail/Automated Guideway",
+    "RB" ~ "Bus Rapid Transit",
+    "SR" ~ "Streetcar Rail",
+    "TB" ~ "Trolleybus",
+    "TR" ~ "Aerial Tramway",
+    "VP" ~ "Vanpool",
+    "YR" ~ "Hybrid Rail",
+    default = "Unknown"
+  ))
+```
+
+# Check recoded Energy modes
+```{r}
+NTD_ENERGY |>
+  distinct(Mode) |>
+  arrange(Mode)
+```
+
+# Check recoded Service modes
+```{r}
+NTD_SERVICE |>
+  distinct(mode) |>
+  arrange(mode)
+```
+
+
+## Initial Analysis of SEP Data
+# 3a-1 the five states with the highest electricity prices
+```{r}
+top_5_electricity_prices <- EIA_SEP_REPORT |>
+  slice_max(electricity_price_MWh, n = 5, with_ties = FALSE) |>
+  arrange(electricity_price_MWh)
+
+# Create a bar graph
+ggplot(top_5_electricity_prices,
+       aes(x = reorder(state, electricity_price_MWh),
+           y = electricity_price_MWh)) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "Five States with the Highest Retail Electricity Prices",
+    subtitle = "Retail electricity price in dollars per MWh",
+    x = "State",
+    y = "Electricity Price ($/MWh)"
+  ) +
+  theme_minimal()
+```
+
+# 3a-2 Find the five states with the highest CO2 emissions per MWh ('dirtiest' electricity mix)
+```{r}
+top_5_dirtiest_states <- EIA_SEP_REPORT |>
+  slice_max(CO2_MWh, n = 5, with_ties = FALSE) |>
+  arrange(desc(CO2_MWh)) |>
+  select(state, CO2_MWh, primary_source)
+
+top_5_dirtiest_states
+```
+
+# 3a-3 Calculate the weighted average CO2 emissions
+```{r}
+us_avg_co2 <- EIA_SEP_REPORT |>
+  summarize(
+    weighted_avg_CO2 = weighted.mean(
+      CO2_MWh,
+      w = generation_MWh,
+      na.rm = TRUE
+    )
+  )
+
+us_avg_co2
+```
+After weighting each state's emissions rate by its electricity generation, the average U.S. electricity mix produces approximately 784.86 pounds of CO₂ per MWh.
+
+# 3a-5 Compare New York and Texas electricity emissions
+```{r}
+EIA_SEP_REPORT |>
+  filter(state %in% c("New York", "Texas")) |>
+  select(state, CO2_MWh)
+```
+New York's electricity mix is approximately 1.53 times cleaner than Texas's, producing 537 pounds of CO₂ per MWh compared with Texas's 823 pounds per MWh.
+
+## Explore NTD Energy Data
+# 3b-1 Calculate total fuel consumption by agency
+```{r}
+top_5_fuel_agencies <- NTD_ENERGY |>
+  mutate(
+    total_fuel =
+      `Gallons of Compressed Natural Gas` +
+      `Gallons of Diesel Fuel` +
+      `Gallons of Gasoline` +
+      `Gallons of Ethanol`
+  ) |>
+  group_by(`Agency Name`) |>
+  summarize(
+    `Gallons of Compressed Natural Gas` =
+      sum(`Gallons of Compressed Natural Gas`, na.rm = TRUE),
+    `Gallons of Diesel Fuel` =
+      sum(`Gallons of Diesel Fuel`, na.rm = TRUE),
+    `Gallons of Gasoline` =
+      sum(`Gallons of Gasoline`, na.rm = TRUE),
+    `Gallons of Ethanol` =
+      sum(`Gallons of Ethanol`, na.rm = TRUE),
+    total_fuel = sum(total_fuel, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  slice_max(total_fuel, n = 5)
+
+top_5_fuel_agencies
+```
+
+```{r}
+top_5_fuel_table <- top_5_fuel_agencies |>
+  select(
+    `Agency Name`,
+    `Gallons of Compressed Natural Gas`,
+    `Gallons of Diesel Fuel`,
+    `Gallons of Gasoline`,
+    `Gallons of Ethanol`,
+    total_fuel
+  ) |>
+  gt() |>
+  cols_label(
+    `Agency Name` = "Transit Agency",
+    `Gallons of Compressed Natural Gas` = "CNG",
+    `Gallons of Diesel Fuel` = "Diesel",
+    `Gallons of Gasoline` = "Gasoline",
+    `Gallons of Ethanol` = "Ethanol",
+    total_fuel = "Total Gallons"
+  ) |>
+  fmt_number(
+    columns = where(is.numeric),
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_header(
+    title = "Top Five Transit Agencies by Fuel Consumption",
+    subtitle = "Total gallons consumed by fuel type in 2025"
+  )
+
+top_5_fuel_table
+```
+
+# 3b-2 Visualize amount of each type of fuel used 
+```{r}
+fuel_totals <- NTD_ENERGY |>
+  summarize(
+    across(
+      c(starts_with("Gallons"), starts_with("Kilowatt hours")),
+      ~ sum(.x, na.rm = TRUE)
+    )
+  ) |>
+  pivot_longer(
+    cols = everything(),
+    names_to = "fuel_type",
+    values_to = "amount"
+  ) |>
+  mutate(
+    unit = if_else(
+      grepl("^Gallons", fuel_type),
+      "Gallons",
+      "Kilowatt-hours"
+    ),
+    fuel_type = sub(
+      "^Gallons of |^Kilowatt hours of ",
+      "",
+      fuel_type
+    )
+  )
+
+fuel_totals
+
+ggplot(
+  fuel_totals,
+  aes(x = reorder(fuel_type, amount), y = amount)
+) +
+  geom_col() +
+  coord_flip() +
+  facet_wrap(~ unit, scales = "free") +
+  scale_y_continuous(
+    labels = scales::label_number(
+      accuracy = 0.1,
+      scale_cut = scales::cut_short_scale()
+    )
+  ) +
+  labs(
+    title = "Energy Consumption Across U.S. Public Transit",
+    subtitle = "Total reported consumption by energy source, 2025",
+    x = "Energy Source",
+    y = "Total Consumption"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 16),
+    axis.text = element_text(size = 9)
+  )
+```
+
+# 3b-3 Calculate least commonly used fuel source
+```{r}
+fuel_use_counts <- NTD_ENERGY |>
+  pivot_longer(
+    cols = c(
+      starts_with("Gallons"),
+      starts_with("Kilowatt hours")
+    ),
+    names_to = "fuel_type",
+    values_to = "amount"
+  ) |>
+  filter(amount > 0) |>
+  distinct(`Agency Name`, fuel_type) |>
+  count(fuel_type, name = "agencies_using") |>
+  arrange(agencies_using)
+
+fuel_use_counts
+```
+Liquefied natural gas (LNG) is the least commonly used fuel source among the reporting transit agencies, with only 1 agency reporting consumption.
+
+## Explore NTD Service Data
+# 3c-5 Which states are missing from the data
+```{r}
+NTD_SERVICE |>
+  distinct(state) |>
+  arrange(state)
+
+all_states <- state.abb
+
+present_states <- NTD_SERVICE |>
+  distinct(state) |>
+  pull(state)
+
+missing_states <- setdiff(all_states, present_states)
+
+missing_states
+```
+The NTD Service dataset includes reporting agencies from all 50 U.S. states.
+
+## Data Analysis
+# Calculate Total Emissions
+```{r}
+NTD_SERVICE |>
+  count(AGENCY, mode) |>
+  filter(n > 1)
+```
+
+```{r}
+NTD_ENERGY |>
+  count(`Agency Name`, Mode) |>
+  filter(n > 1)
+```
+
+```{r}
+NTD_SERVICE |>
+  add_count(AGENCY, mode, name = "duplicate_count") |>
+  filter(duplicate_count > 1) |>
+  select(
+    NTD_ID,
+    AGENCY,
+    mode,
+    reporter_type,
+    organization_type,
+    type_of_service,
+    duplicate_count
+  ) |>
+  arrange(AGENCY, mode)
+```
+
+```{r}
+NTD_ENERGY |>
+  add_count(`Agency Name`, Mode, name = "duplicate_count") |>
+  filter(duplicate_count > 1) |>
+  select(`NTD ID`, `Agency Name`, Mode, duplicate_count)
+```
+
+```{r}
+NTD_SERVICE |>
+  count(NTD_ID, mode) |>
+  filter(n > 1) |>
+  arrange(desc(n))
+```
+
+```{r}
+NTD_ENERGY |>
+  count(`NTD ID`, Mode) |>
+  filter(n > 1) |>
+  arrange(desc(n))
+```
+
+```{r}
+NTD_SERVICE |>
+  filter(NTD_ID == "50113", mode == "Demand Response") |>
+  select(
+    NTD_ID,
+    AGENCY,
+    state,
+    mode,
+    reporter_type,
+    organization_type,
+    type_of_service,
+    uza_code,
+    uza_name,
+    total_upt,
+    sum_passenger_miles
+  ) |>
+  print(n = Inf, width = Inf)
+```
+
+```{r}
+NTD_SERVICE |>
+  group_by(NTD_ID, mode) |>
+  summarize(
+    agency_names = n_distinct(AGENCY),
+    states = n_distinct(state),
+    .groups = "drop"
+  ) |>
+  filter(agency_names > 1 | states > 1)
+```
+
+```{r}
+NTD_SERVICE_CLEAN <- NTD_SERVICE |>
+  distinct(NTD_ID, mode, .keep_all = TRUE) |>
+  select(
+    NTD_ID,
+    AGENCY,
+    state,
+    mode
+  )
+```
+
+```{r}
+NTD_ENERGY_CLEAN <- NTD_ENERGY |>
+  mutate(`NTD ID` = sprintf("%05d", as.integer(`NTD ID`)))
+```
+
+```{r}
+NTD_COMBINED <- NTD_SERVICE_CLEAN |>
+  left_join(
+    NTD_ENERGY_CLEAN,
+    by = join_by(
+      NTD_ID == `NTD ID`,
+      mode == Mode
+    )
+  )
+```
+
+```{r}
+EIA_SEP_REPORT |>
+  count(abbreviation) |>
+  filter(n > 1)
+```
+
+```{r}
+NTD_FINAL <- NTD_COMBINED |>
+  left_join(
+    EIA_SEP_REPORT,
+    by = join_by(state == abbreviation)
+  )
+```
+
+```{r}
+NTD_ENERGY |>
+  select(
+    `Agency Name`,
+    Mode,
+    `Gallons of Compressed Natural Gas`,
+    `Gallons of Liquified Nat Gas`
+  ) |>
+  filter(`Gallons of Compressed Natural Gas` > 0) |>
+  slice_head(n = 10)
+```
+
+```{r}
+NTD_ENERGY |>
+  filter(
+    `Gallons of Compressed Natural Gas` > 0 |
+      `Gallons of Liquified Nat Gas` > 0
+  ) |>
+  select(
+    `Agency Name`,
+    Mode,
+    `Gallons of Compressed Natural Gas`,
+    `Gallons of Liquified Nat Gas`
+  ) |>
+  slice_head(n = 15) |>
+  print(width = Inf)
+```
+
+```{r}
+NTD_ENERGY |>
+  summarize(
+    agencies_using_CNG = sum(`Gallons of Compressed Natural Gas` > 0),
+    total_CNG = sum(`Gallons of Compressed Natural Gas`, na.rm = TRUE),
+    agencies_using_LNG = sum(`Gallons of Liquified Nat Gas` > 0),
+    total_LNG = sum(`Gallons of Liquified Nat Gas`, na.rm = TRUE)
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    LNG_CO2 = `Gallons of Liquified Nat Gas` * 9.9208
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    Diesel_CO2 = `Gallons of Diesel Fuel` * 22.45,
+    Gasoline_CO2 = `Gallons of Gasoline` * 18.73,
+    LPG_CO2 = `Gallons of Liquified Petroleum Gas` * 12.68,
+    Biodiesel_CO2 = 0,
+    Ethanol_CO2 = 0,
+    Kerosene_CO2 = 0,
+    Bunker_CO2 = 0
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    Battery_CO2 = (`Kilowatt hours of Electric Battery` / 1000) * CO2_MWh,
+    Propulsion_CO2 = (`Kilowatt hours of Electric Propulsion` / 1000) * CO2_MWh,
+    Electricity_CO2 = Battery_CO2 + Propulsion_CO2
+  )
+```
+
+```{r}
+NTD_FINAL |>
+  summarize(
+    missing_energy_records = sum(is.na(`Agency Name`)),
+    missing_electricity_rates = sum(is.na(CO2_MWh)),
+    missing_battery_data = sum(is.na(`Kilowatt hours of Electric Battery`)),
+    missing_propulsion_data = sum(is.na(`Kilowatt hours of Electric Propulsion`)),
+    missing_both_electricity_sources =
+      sum(
+        is.na(`Kilowatt hours of Electric Battery`) &
+        is.na(`Kilowatt hours of Electric Propulsion`)
+      )
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    Total_Fuel_CO2 = Diesel_CO2 +
+      Gasoline_CO2 +
+      LPG_CO2 +
+      Biodiesel_CO2 +
+      Ethanol_CO2 +
+      Kerosene_CO2 +
+      Bunker_CO2 +
+      LNG_CO2,
+    Total_Electricity_CO2 = Electricity_CO2,
+    Total_CO2 = Total_Fuel_CO2 + Total_Electricity_CO2
+  )
+```
+
+```{r}
+NTD_FINAL |>
+  summarize(
+    matched_energy_records = sum(!is.na(`Agency Name`)),
+    total_fuel_CO2 = sum(Total_Fuel_CO2, na.rm = TRUE),
+    total_electricity_CO2 = sum(Total_Electricity_CO2, na.rm = TRUE),
+    total_partial_CO2 = sum(Total_CO2, na.rm = TRUE)
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    CNG_CO2_GGE = `Gallons of Compressed Natural Gas` * 18.73,
+    CNG_CO2_DGE = `Gallons of Compressed Natural Gas` * 22.45,
+    Total_CO2_GGE = Total_CO2 + CNG_CO2_GGE,
+    Total_CO2_DGE = Total_CO2 + CNG_CO2_DGE
+  )
+```
+
+```{r}
+NTD_FINAL <- NTD_FINAL |>
+  mutate(
+    Total_CO2_GGE = if_else(
+      !is.na(`Agency Name`),
+      rowSums(
+        pick(
+          Diesel_CO2,
+          Gasoline_CO2,
+          LPG_CO2,
+          LNG_CO2,
+          CNG_CO2_GGE,
+          Electricity_CO2
+        ),
+        na.rm = TRUE
+      ),
+      NA_real_
+    ),
+    Total_CO2_DGE = if_else(
+      !is.na(`Agency Name`),
+      rowSums(
+        pick(
+          Diesel_CO2,
+          Gasoline_CO2,
+          LPG_CO2,
+          LNG_CO2,
+          CNG_CO2_DGE,
+          Electricity_CO2
+        ),
+        na.rm = TRUE
+      ),
+      NA_real_
+    )
+  )
+```
+
+```{r}
+GTA_FINAL <- NTD_FINAL |>
+  filter(!is.na(`Agency Name`)) |>
+  group_by(AGENCY, mode) |>
+  summarize(
+    state = first(state),
+    CNG_GGE_CO2 = sum(CNG_CO2_GGE, na.rm = TRUE),
+    CNG_DGE_CO2 = sum(CNG_CO2_DGE, na.rm = TRUE),
+    fuel_CO2 = sum(
+      Diesel_CO2 + Gasoline_CO2 + LPG_CO2 + LNG_CO2,
+      na.rm = TRUE
+    ),
+    electricity_CO2 = sum(Electricity_CO2, na.rm = TRUE),
+    total_CO2_GGE = sum(Total_CO2_GGE, na.rm = TRUE),
+    total_CO2_DGE = sum(Total_CO2_DGE, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  arrange(desc(total_CO2_GGE))
+```
+
+```{r}
+GTA_FINAL |>
+  print(n = 20, width = Inf)
+```
+
+# Relate Total Emissions and Passenger Service
+```{r}
+AGENCY_USAGE <- NTD_SERVICE |>
+  group_by(AGENCY) |>
+  summarize(
+    total_UPT = sum(total_upt, na.rm = TRUE),
+
+    total_passenger_miles = if (
+      all(is.na(sum_passenger_miles))
+    ) {
+      NA_real_
+    } else {
+      sum(sum_passenger_miles, na.rm = TRUE)
+    },
+
+    service_records = n(),
+    missing_passenger_miles = sum(is.na(sum_passenger_miles)),
+
+    .groups = "drop"
+  )
+```
+
+```{r}
+AGENCY_EMISSIONS <- GTA_FINAL |>
+  group_by(AGENCY) |>
+  summarize(
+    total_emissions_GGE = sum(total_CO2_GGE, na.rm = TRUE),
+    total_emissions_DGE = sum(total_CO2_DGE, na.rm = TRUE),
+    matched_modes = n_distinct(mode),
+    .groups = "drop"
+  )
+
+AGENCY_MODE_COUNTS <- NTD_SERVICE_CLEAN |>
+  distinct(AGENCY, mode) |>
+  count(AGENCY, name = "service_modes")
+
+AGENCY_RESULTS <- AGENCY_EMISSIONS |>
+  left_join(AGENCY_MODE_COUNTS, by = "AGENCY") |>
+  left_join(AGENCY_USAGE, by = "AGENCY") |>
+  mutate(
+    mode_coverage = matched_modes / service_modes
+  )
+```
+
+```{r}
+AGENCY_RESULTS <- AGENCY_USAGE |>
+  left_join(AGENCY_EMISSIONS, by = "AGENCY") |>
+  left_join(AGENCY_MODE_COUNTS, by = "AGENCY") |>
+  mutate(
+    matched_modes = coalesce(matched_modes, 0L),
+    mode_coverage = matched_modes / service_modes
+  )
+```
+
+```{r}
+AGENCY_EFFICIENCY <- AGENCY_RESULTS |>
+  filter(
+    mode_coverage == 1,
+    total_UPT > 0
+  ) |>
+  mutate(
+    # Categorize agencies by passenger volume
+    size_category = factor(
+      ntile(total_UPT, 3),
+      levels = 1:3,
+      labels = c("Small", "Medium", "Large")
+    ),
+
+    # Emissions per unlinked passenger trip
+    emissions_per_UPT_GGE = total_emissions_GGE / total_UPT,
+    emissions_per_UPT_DGE = total_emissions_DGE / total_UPT,
+
+    # Emissions per passenger mile
+    emissions_per_passenger_mile_GGE = if_else(
+      total_passenger_miles > 0 & missing_passenger_miles == 0,
+      total_emissions_GGE / total_passenger_miles,
+      NA_real_
+    ),
+
+    emissions_per_passenger_mile_DGE = if_else(
+      total_passenger_miles > 0 & missing_passenger_miles == 0,
+      total_emissions_DGE / total_passenger_miles,
+      NA_real_
+    )
+  )
+```
+
+```{r}
+AGENCY_EFFICIENCY |>
+  arrange(emissions_per_UPT_GGE) |>
+  select(
+    AGENCY,
+    size_category,
+    total_UPT,
+    emissions_per_UPT_GGE
+  ) |>
+  print(n = 10)
+```
+
+```{r}
+AGENCY_EFFICIENCY |>
+  filter(!is.na(emissions_per_passenger_mile_GGE)) |>
+  arrange(emissions_per_passenger_mile_GGE) |>
+  select(
+    AGENCY,
+    size_category,
+    total_passenger_miles,
+    emissions_per_passenger_mile_GGE
+  ) |>
+  print(n = 10)
+```
+
+```{r}
+AGENCY_EFFICIENCY <- AGENCY_EFFICIENCY |>
+  filter(total_emissions_GGE > 0)
+
+AGENCY_EFFICIENCY |>
+  arrange(emissions_per_UPT_GGE) |>
+  select(
+    AGENCY,
+    size_category,
+    total_UPT,
+    emissions_per_UPT_GGE
+  ) |>
+  print(n = 10)
+```
+
+```{r}
+AGENCY_EFFICIENCY |>
+  filter(!is.na(emissions_per_passenger_mile_GGE)) |>
+  arrange(emissions_per_passenger_mile_GGE) |>
+  select(
+    AGENCY,
+    size_category,
+    total_passenger_miles,
+    emissions_per_passenger_mile_GGE
+  ) |>
+  print(n = 10)
+```
+
+```{r}
+AGENCY_EFFICIENCY |>
+  group_by(size_category) |>
+  slice_min(
+    order_by = emissions_per_UPT_GGE,
+    n = 3,
+    with_ties = FALSE
+  ) |>
+  ungroup() |>
+  arrange(size_category, emissions_per_UPT_GGE) |>
+  select(
+    size_category,
+    AGENCY,
+    total_UPT,
+    emissions_per_UPT_GGE
+  )
+```
+
+```{r}
+AGENCY_EFFICIENCY |>
+  filter(!is.na(emissions_per_passenger_mile_GGE)) |>
+  group_by(size_category) |>
+  slice_min(
+    order_by = emissions_per_passenger_mile_GGE,
+    n = 3,
+    with_ties = FALSE
+  ) |>
+  ungroup() |>
+  arrange(size_category, emissions_per_passenger_mile_GGE) |>
+  select(
+    size_category,
+    AGENCY,
+    total_passenger_miles,
+    emissions_per_passenger_mile_GGE
+  )
+```
+
+# Idenitify ‘Greenest’ Transit Agencies
+```{r}
+CAFE_MPG <- 49
+GASOLINE_CO2 <- 18.73
+
+AGENCY_AVOIDED <- AGENCY_EFFICIENCY |>
+  filter(
+    !is.na(total_passenger_miles),
+    total_passenger_miles > 0
+  ) |>
+  mutate(
+    car_gallons = total_passenger_miles / CAFE_MPG,
+
+    car_emissions = car_gallons * GASOLINE_CO2,
+
+    emissions_avoided = car_emissions - total_emissions_GGE
+  ) |>
+  arrange(desc(emissions_avoided))
+```
+
+```{r}
+AGENCY_AVOIDED |>
+  select(
+    AGENCY,
+    total_passenger_miles,
+    total_emissions_GGE,
+    car_emissions,
+    emissions_avoided
+  ) |>
+  print(n = 10, width = Inf)
+```
+
+```{r}
+AGENCY_AVOIDED |>
+  summarize(
+    median_emissions_avoided = median(emissions_avoided),
+    highest_emissions_avoided = max(emissions_avoided)
+  )
+```
+Most Emissions Avoided Award goes to MTA New York City Transit
+
+
+```{r}
+ELECTRIC_AGENCY <- NTD_ENERGY |>
+  group_by(AGENCY = `Agency Name`) |>
+  summarize(
+    total_modes = n_distinct(Mode),
+
+    electric_modes = n_distinct(
+      Mode[
+        `Kilowatt hours of Electric Propulsion` > 0 |
+        `Kilowatt hours of Electric Battery` > 0
+      ]
+    ),
+
+    electrification_percentage =
+      electric_modes / total_modes * 100,
+
+    total_electricity_kwh =
+      sum(
+        `Kilowatt hours of Electric Propulsion`,
+        `Kilowatt hours of Electric Battery`,
+        na.rm = TRUE
+      ),
+
+    .groups = "drop"
+  ) |>
+  arrange(desc(electrification_percentage))
+```
+
+```{r}
+ELECTRIC_AGENCY |>
+  filter(total_modes >= 2) |>
+  select(
+    AGENCY,
+    total_modes,
+    electric_modes,
+    electrification_percentage,
+    total_electricity_kwh
+  ) |>
+  print(n = 15, width = Inf)
+```
+
+```{r}
+ELECTRIC_AGENCY |>
+  filter(total_modes >= 2) |>
+  summarize(
+    median_electrification =
+      median(electrification_percentage),
+    highest_electrification =
+      max(electrification_percentage),
+    agencies_at_100_percent =
+      sum(electrification_percentage == 100)
+  )
+```
+
+```{r}
+{ELECTRIC_AGENCY |>
+  filter(
+    total_modes >= 2,
+    electrification_percentage == 100
+  ) |>
+  arrange(desc(total_modes), desc(total_electricity_kwh)) |>
+  select(
+    AGENCY,
+    total_modes,
+    electric_modes,
+    electrification_percentage,
+    total_electricity_kwh
+  ) |>
+  print(n = 10, width = Inf)
+}
+```
+Most Electrified Transit Agency Award goes to Los Angeles County Metropolitan Transportation Authority
+
+## Press Release: 2025 Transit Sustainability Awards
+
+An analysis of the Federal Transit Administration's 2025 National Transit Database displays the outstanding contributions of two agencies to sustainable transportation in the United States.
+
+# Most Emissions Avoided Award : MTA New York City Transit
+MTA New York City Transit has earned this award by avoiding an estimated 1.89 billion pounds of CO₂ in comparison to solo car travel. The analysis estimates 3.67 billion pounds of  CO₂ from car travel versus 1.78 billion pounds from transit operations.
+
+# Most Electrified Transit Agency Award : Los Angeles County Metropolitan Transportation Authority
+LA Metro has earned this award for its electric energy use across all six of its transit modes. It has achieved 100% electrification.  This means that every mode has reported electricity use.
+
+Source: Federal Transit Administration, 2025 National Transit Database. Emissions avoided are estimates based on solo-driving and standardized fuel-economy assumptions.
+
+::: {.callout-note title="AI Usage Statement" collapse="true"}
+
+ChatGPT was used to help write the code in this project, but all non-code text was generated without the use of any Generative AI tools. Additionally, ChatGPT was used to provide additional background information on the topic and to brainstorm ideas for the final open-ended prompt.
+
+:::
+
+
+# Figure 1: Estimated emissions avoided
+```{r}
+EMISSIONS_PLOT <- AGENCY_AVOIDED |>
+  slice_max(emissions_avoided, n = 10) |>
+  mutate(
+    award_status = if_else(
+      AGENCY == "MTA New York City Transit",
+      "Award winner",
+      "Other agencies"
+    )
+  )
+
+FIGURE_1 <- ggplot(
+  EMISSIONS_PLOT,
+  aes(
+    x = reorder(AGENCY, emissions_avoided),
+    y = emissions_avoided,
+    fill = award_status
+  )
+) +
+  geom_col(width = 0.7) +
+  geom_text(
+    aes(
+      label = scales::label_number(
+        scale = 1e-9,
+        suffix = "B",
+        accuracy = 0.01
+      )(emissions_avoided)
+    ),
+    hjust = -0.15,
+    size = 3.5
+  ) +
+  coord_flip() +
+  scale_fill_manual(
+    values = c(
+      "Award winner" = "#176B55",
+      "Other agencies" = "#A8BDB5"
+    )
+  ) +
+  scale_y_continuous(
+    labels = scales::label_number(
+      scale = 1e-9,
+      suffix = "B",
+      accuracy = 0.1
+    ),
+    expand = expansion(mult = c(0, 0.18))
+  ) +
+  labs(
+    title = "MTA New York City Transit Leads in Estimated CO2 Avoided",
+    subtitle = "Top 10 transit agencies compared with equivalent solo car travel",
+    x = NULL,
+    y = "Estimated CO2 avoided (billion pounds)",
+    fill = NULL,
+    caption = "Source: 2025 National Transit Database. Estimates assume 49 MPG and 18.73 lb CO2 per gallon of gasoline."
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "top",
+    plot.title = element_text(face = "bold", size = 15),
+    plot.subtitle = element_text(size = 10),
+    axis.text.y = element_text(size = 9),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.caption = element_text(size = 8, hjust = 0)
+  )
+
+FIGURE_1
+```
+
+# Figure 2: Distribution of transit agency electrification rates
+```{r}
+ELECTRIC_PLOT_DATA <- ELECTRIC_AGENCY |>
+  filter(total_modes >= 2)
+
+ELECTRIC_MEDIAN <- median(
+  ELECTRIC_PLOT_DATA$electrification_percentage,
+  na.rm = TRUE
+)
+
+LA_METRO_RATE <- ELECTRIC_PLOT_DATA |>
+  filter(
+    AGENCY == "Los Angeles County Metropolitan Transportation Authority"
+  ) |>
+  pull(electrification_percentage)
+
+FIGURE_2 <- ggplot(
+  ELECTRIC_PLOT_DATA,
+  aes(x = electrification_percentage)
+) +
+  geom_histogram(
+    binwidth = 10,
+    boundary = 0,
+    fill = "#A8BDB5",
+    color = "white"
+  ) +
+  geom_vline(
+    xintercept = ELECTRIC_MEDIAN,
+    color = "#D97736",
+    linewidth = 1.1,
+    linetype = "dashed"
+  ) +
+  annotate(
+    "label",
+    x = 99,
+    y = Inf,
+    label = "LA Metro: 6 of 6 modes (100%)\nMost modes among 100% agencies",
+    hjust = 1,
+    vjust = 1.5,
+    size = 3.5,
+    fill = "white",
+    color = "#176B55"
+  ) +
+  scale_x_continuous(
+    limits = c(0, 105),
+    breaks = seq(0, 100, 25),
+    labels = function(x) paste0(x, "%")
+  ) +
+  labs(
+    title = "Most Transit Agencies Report Limited Electrification",
+    subtitle = "Electrification rates across agencies reporting at least two transit modes",
+    x = "Share of reported modes using electric energy",
+    y = "Number of transit agencies",
+    caption = paste(
+      "Source: FTA, 2025 National Transit Database.",
+      "26 agencies reached 100%; LA Metro reported the most modes.",
+      "Electrification is based on reported electric energy use."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", size = 15),
+    plot.subtitle = element_text(size = 10),
+    panel.grid.minor = element_blank(),
+    plot.caption = element_text(size = 8, hjust = 0),
+    plot.margin = margin(10, 15, 10, 10)
+  )
+
+FIGURE_2
+```
+

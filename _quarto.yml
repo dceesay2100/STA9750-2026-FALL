@@ -13,7 +13,7 @@ website:
     
 format:
   html:
-    theme: cerulean
+    theme: default
     toc: false
 
 editor:
