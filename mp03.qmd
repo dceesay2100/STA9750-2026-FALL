@@ -2,4 +2,818 @@
 title: "Mini-Project Placeholder"
 ---
 
-This is a placeholder for STA9750 Mini-Project 3. Check back soon for more!
+```{r}
+
+library(tidyverse)
+library(tidycensus)
+
+# Define the local cache file
+cbsa_file <- "data/mp03/cbsa_population.csv"
+
+# Retrieve ACS data only if it is not already cached
+if (file.exists(cbsa_file)) {
+
+  CBSA_POP <- readr::read_csv(cbsa_file)
+
+} else {
+
+  CBSA_POP <- tidycensus::get_acs(
+    geography = "cbsa",
+    variables = c(
+      korean = "B02018_005",
+      total = "B01003_001"
+    ),
+    year = 2024,
+    survey = "acs5",
+    output = "wide",
+    geometry = FALSE
+  )
+
+  readr::write_csv(CBSA_POP, cbsa_file)
+}
+```
+
+```{r}
+glimpse(CBSA_POP)
+
+dim(CBSA_POP)
+
+head(CBSA_POP)
+```
+
+```{r}
+CBSA_POP <- CBSA_POP |>
+  mutate(
+    korean_pct = koreanE / totalE * 100
+  ) |>
+  arrange(desc(korean_pct))
+```
+
+```{r}
+CBSA_POP |>
+  select(NAME, koreanE, totalE, korean_pct) |>
+  slice_head(n = 10)
+```
+
+```{r}
+
+# Function to download and load NYC Neighborhood Tabulation Areas
+load_nyc_nta <- function() {
+
+  # Create the data directory if it does not exist
+  dir.create("data/mp03", recursive = TRUE, showWarnings = FALSE)
+
+  # Define download and extraction locations
+  nta_url <- "https://data.cityofnewyork.us/api/geospatial/9nt8-h7nd?method=export&format=Shapefile"
+  zip_file <- "data/mp03/nynta_20b.zip"
+  nta_dir <- "data/mp03/nta_shapefile"
+
+  # Check whether the shapefile is already extracted
+  shp_files <- list.files(
+    nta_dir,
+    pattern = "\\.shp$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+
+  # Download and unzip if necessary
+  if (length(shp_files) == 0) {
+
+    if (!file.exists(zip_file)) {
+      download.file(
+        nta_url,
+        destfile = zip_file,
+        mode = "wb"
+      )
+    }
+
+    unzip(zip_file, exdir = nta_dir)
+
+    shp_files <- list.files(
+      nta_dir,
+      pattern = "\\.shp$",
+      recursive = TRUE,
+      full.names = TRUE
+    )
+  }
+
+  if (length(shp_files) != 1) {
+    stop("Expected one NTA shapefile, but did not find exactly one.")
+  }
+
+  # Read shapefile
+  NYC_NTA <- sf::st_read(shp_files[1], quiet = TRUE)
+
+  # Keep useful neighborhood identification columns
+  NYC_NTA <- NYC_NTA |>
+    dplyr::select(
+      borocode,
+      boroname,
+      nta2020,
+      ntaname,
+      ntaabbrev,
+      ntatype,
+      geometry
+    )
+
+    return(NYC_NTA)
+}
+
+# Load NYC Neighborhood Tabulation Areas
+NYC_NTA <- load_nyc_nta()
+```
+
+```{r}
+# Load NYC census tract population data
+NYC_TRACTS <- get_acs(
+  geography = "tract",
+  state = "NY",
+  county = c("Bronx", "Kings", "New York", "Queens", "Richmond"),
+  variables = c(
+    korean = "B02018_005",
+    total = "B01003_001"
+  ),
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  geometry = TRUE
+)
+
+# Calculate Korean population percentage
+NYC_TRACTS <- NYC_TRACTS |>
+  mutate(
+    korean_pct = (koreanE / totalE) * 100
+  )
+```
+
+```{r}
+# Transform NTA boundaries to match the census tract CRS
+NYC_NTA <- NYC_NTA |>
+  sf::st_transform(sf::st_crs(NYC_TRACTS))
+```
+
+```{r}
+# Assign each census tract to the NTA with the largest overlap
+TRACT_NTA <- sf::st_join(
+  NYC_TRACTS,
+  NYC_NTA,
+  join = sf::st_intersects,
+  largest = TRUE
+)
+```
+
+```{r}
+# Aggregate tract population estimates by neighborhood
+NTA_POP <- TRACT_NTA |>
+  sf::st_drop_geometry() |>
+  group_by(nta2020, ntaname) |>
+  summarise(
+    koreanE = sum(koreanE, na.rm = TRUE),
+    totalE = sum(totalE, na.rm = TRUE),
+    tract_count = n(),
+    .groups = "drop"
+  ) |>
+  mutate(
+    korean_pct = koreanE / totalE * 100
+  )
+```
+
+```{r}
+# Join aggregated population data back to NTA boundaries
+NYC_NTA_POP <- NYC_NTA |>
+  left_join(
+    NTA_POP,
+    by = c("nta2020", "ntaname")
+  )
+```
+
+```{r}
+dim(NTA_POP)
+dim(NYC_NTA_POP)
+
+head(NTA_POP)
+head(NYC_NTA_POP)
+
+sum(NTA_POP$koreanE, na.rm = TRUE)
+sum(NTA_POP$totalE, na.rm = TRUE)
+```
+
+```{r}
+
+
+# Function to download and load NYC PLUTO data
+load_nyc_pluto <- function() {
+
+  dir.create("data/mp03", recursive = TRUE, showWarnings = FALSE)
+
+  pluto_url <- "https://data.cityofnewyork.us/resource/64uk-42ks.csv"
+  pluto_file <- "data/mp03/nyc_pluto.csv"
+
+  # Use the cached CSV if it already exists
+  if (file.exists(pluto_file)) {
+    return(readr::read_csv(pluto_file, show_col_types = FALSE))
+  }
+
+  page_size <- 50000
+  offset <- 0
+  pluto_pages <- list()
+
+  repeat {
+
+    # Format offset as a regular integer, not scientific notation
+    page_url <- paste0(
+      pluto_url,
+      "?$limit=", page_size,
+      "&$offset=", format(offset, scientific = FALSE, trim = TRUE)
+    )
+
+    # Read all columns as character to avoid inconsistent
+    # type guessing between pages
+    pluto_page <- readr::read_csv(
+      page_url,
+      col_types = readr::cols(.default = readr::col_character()),
+      progress = FALSE
+    )
+
+    if (nrow(pluto_page) == 0) {
+      break
+    }
+
+    pluto_pages[[length(pluto_pages) + 1]] <- pluto_page
+
+    if (nrow(pluto_page) < page_size) {
+      break
+    }
+
+    offset <- offset + page_size
+
+    Sys.sleep(1)
+  }
+
+  # Combine all pages
+  NYC_PLUTO <- dplyr::bind_rows(pluto_pages)
+
+  # Convert columns to appropriate data types
+  NYC_PLUTO <- readr::type_convert(NYC_PLUTO)
+
+  # Save the complete dataset
+  readr::write_csv(NYC_PLUTO, pluto_file)
+
+  return(NYC_PLUTO)
+}
+
+```
+
+```{r}
+NYC_PLUTO <- load_nyc_pluto()
+```
+
+```{r}
+
+# 1. Which NYC Census Tract Has the Most Office Floor Area? 
+## Convert PLUTO census tract identifiers to Census GEOIDs
+PLUTO_TRACT_IDS <- NYC_PLUTO |>
+  mutate(
+    bct2020 = stringr::str_pad(
+      as.character(as.integer(bct2020)),
+      width = 7,
+      side = "left",
+      pad = "0"
+    ),
+    county_fips = dplyr::recode(
+      borough,
+      "MN" = "061",
+      "BX" = "005",
+      "BK" = "047",
+      "QN" = "081",
+      "SI" = "085"
+    ),
+    GEOID = paste0(
+      "36",
+      county_fips,
+      stringr::str_sub(bct2020, 2, 7)
+    )
+  )
+
+## Calculate total office area by census tract
+OFFICE_BY_TRACT <- PLUTO_TRACT_IDS |>
+  filter(!is.na(bct2020)) |>
+  group_by(GEOID) |>
+  summarise(
+    officearea = sum(officearea, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  left_join(
+    NYC_TRACTS |>
+      sf::st_drop_geometry() |>
+      select(GEOID, NAME),
+    by = "GEOID"
+  ) |>
+  arrange(desc(officearea))
+
+## Display the top 10 census tracts
+head(OFFICE_BY_TRACT, 10)
+```
+
+```{r}
+# 2. Which NYC Neighborhood Tabulation Area Has the Most Residential Units?
+## Convert PLUTO property records into spatial points
+PLUTO_POINTS <- NYC_PLUTO |>
+  filter(
+    !is.na(latitude),
+    !is.na(longitude)
+  ) |>
+  sf::st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326,
+    remove = FALSE
+  )
+
+## Match the coordinate reference system of the NTA boundaries
+PLUTO_POINTS <- sf::st_transform(
+  PLUTO_POINTS,
+  sf::st_crs(NYC_NTA)
+)
+```
+
+```{r}
+## Assign each PLUTO property to an NTA
+PLUTO_NTA <- sf::st_join(
+  PLUTO_POINTS,
+  NYC_NTA |>
+    select(nta2020, ntaname),
+  join = sf::st_within,
+  left = TRUE
+)
+
+## Count properties not assigned to an NTA
+sum(is.na(PLUTO_NTA$nta2020))
+```
+
+```{r}
+## Calculate residential units by NTA
+UNITS_BY_NTA <- PLUTO_NTA |>
+  sf::st_drop_geometry() |>
+  filter(!is.na(nta2020)) |>
+  group_by(nta2020, ntaname) |>
+  summarise(
+    residential_units = sum(unitsres, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  arrange(desc(residential_units))
+
+## Display the top 10 NTAs
+head(UNITS_BY_NTA, 10)
+```
+
+```{r}
+# 3. Which NYC Census Tract Has the Highest Population Density Relative to Residential Space?
+## Calculate residential area and units by census tract
+RESIDENTIAL_BY_TRACT <- PLUTO_TRACT_IDS |>
+  filter(!is.na(bct2020)) |>
+  group_by(GEOID) |>
+  summarise(
+    residential_area = sum(resarea, na.rm = TRUE),
+    residential_units = sum(unitsres, na.rm = TRUE),
+    .groups = "drop"
+  )
+```
+
+```{r}
+## Calculate population density by residential area and units
+POPULATION_DENSITY <- RESIDENTIAL_BY_TRACT |>
+  filter(
+    residential_area > 0,
+    residential_units > 0
+  ) |>
+  left_join(
+    NYC_TRACTS |>
+      sf::st_drop_geometry() |>
+      select(GEOID, NAME, totalE),
+    by = "GEOID"
+  ) |>
+  mutate(
+    people_per_sqft = totalE / residential_area,
+    people_per_unit = totalE / residential_units
+  ) |>
+  arrange(desc(people_per_sqft))
+```
+
+```{r}
+## Identify census tracts with the highest residential population density
+print(head(POPULATION_DENSITY, 10), width = Inf)
+```
+
+```{r}
+## Identify the single census tract with the highest residential population density
+TOP_TRACT <- POPULATION_DENSITY |>
+  slice_max(people_per_sqft, n = 1, with_ties = FALSE)
+
+print(TOP_TRACT, width = Inf)
+```
+
+Census Tract 18.01 in Kings County, Brooklyn has the highest population density relative to residential building area at 1,588 people and 6,709 square feet of residential building area, about 0.237 people per square foot.
+
+```{r}
+# 4. Which Five Metro Areas Have the Highest Korean Population Share?
+
+TOP_KOREAN_METROS <- CBSA_POP |>
+  filter(
+    !stringr::str_detect(NAME, "New York"),
+    stringr::str_detect(NAME, "Metro Area$")
+  ) |>
+  arrange(desc(korean_pct)) |>
+  slice_head(n = 5)
+
+print(
+  TOP_KOREAN_METROS |>
+    select(NAME, koreanE, totalE, korean_pct),
+  width = Inf
+)
+```
+
+```{r}
+# 5. Distribution of Korean Population Across Los Angeles
+
+## Get Los Angeles County census tract data
+LA_TRACTS <- get_acs(
+  geography = "tract",
+  state = "CA",
+  county = "Los Angeles",
+  variables = c(
+    korean = "B02018_005",
+    total = "B01003_001"
+  ),
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  geometry = TRUE
+)
+
+## Get the boundary for Los Angeles city
+LA_CITY <- tigris::places(
+  state = "CA",
+  year = 2024,
+  cb = TRUE
+) |>
+  filter(NAME == "Los Angeles")
+
+## Match coordinate systems and keep tracts inside the city
+LA_TRACTS <- LA_TRACTS |>
+  sf::st_transform(3310)
+
+LA_CITY <- LA_CITY |>
+  sf::st_transform(3310)
+
+LA_TRACTS <- LA_TRACTS[
+  lengths(sf::st_intersects(
+    sf::st_centroid(LA_TRACTS),
+    LA_CITY
+  )) > 0,
+]
+
+## Calculate Korean population share
+LA_TRACTS <- LA_TRACTS |>
+  mutate(
+    korean_pct = (koreanE / totalE) * 100
+  )
+
+## Identify areas with the highest Korean population shares
+LA_TRACTS |>
+  sf::st_drop_geometry() |>
+  arrange(desc(korean_pct)) |>
+  select(NAME, koreanE, totalE, korean_pct) |>
+  head(10)
+```
+
+```{r}
+## Display the ten census tracts with the highest Korean population shares
+TOP_LA_TRACTS <- LA_TRACTS |>
+  sf::st_drop_geometry() |>
+  arrange(desc(korean_pct)) |>
+  select(NAME, koreanE, totalE, korean_pct) |>
+  head(10)
+
+knitr::kable(
+  TOP_LA_TRACTS,
+  digits = 2,
+  caption = "Los Angeles Census Tracts with the Highest Korean Population Shares"
+)
+```
+The Korean population in Los Angeles is not evenly distributed across the city. Instead, it is concentrated in particular census tracts.
+
+```{r}
+# 6. What Percentage of the U.S. Korean Population Lives in NY and Other Major Metro Areas?
+
+## Get the total Korean population in the United States
+US_KOREAN <- get_acs(
+  geography = "us",
+  variables = c(korean = "B02018_005"),
+  year = 2024,
+  survey = "acs5",
+  output = "wide"
+)
+
+## Get the Korean population in New York State
+NY_KOREAN <- get_acs(
+  geography = "state",
+  state = "NY",
+  variables = c(korean = "B02018_005"),
+  year = 2024,
+  survey = "acs5",
+  output = "wide"
+)
+
+## Calculate the combined population in the five other major metro areas
+OTHER_METROS_TOTAL <- sum(TOP_KOREAN_METROS$koreanE, na.rm = TRUE)
+
+## Combine New York and the five metro areas
+Q6_RESULTS <- bind_rows(
+  tibble(
+    location = "New York State",
+    koreanE = NY_KOREAN$koreanE[1]
+  ),
+  TOP_KOREAN_METROS |>
+    transmute(
+      location = NAME,
+      koreanE = koreanE
+    ),
+  tibble(
+    location = "Five Other Metro Areas Combined",
+    koreanE = OTHER_METROS_TOTAL
+  )
+) |>
+  mutate(
+    us_korean_total = US_KOREAN$koreanE[1],
+    pct_of_us_korean_population = koreanE / us_korean_total * 100
+  )
+
+## Display results
+knitr::kable(
+  Q6_RESULTS |>
+    select(location, koreanE, pct_of_us_korean_population),
+  digits = 2,
+  format.args = list(big.mark = ","),
+  col.names = c(
+    "Location",
+    "Korean Population",
+    "Percentage of U.S. Korean Population"
+  ),
+  caption = "Korean Population Distribution Across New York and Other Major Metro Areas"
+)
+```
+
+```{r}
+# 7. Is There a Linear Relationship Between Population and Housing?
+
+## Combine population and residential housing data
+NYC_TRACT_HOUSING <- NYC_TRACTS |>
+  sf::st_drop_geometry() |>
+  select(GEOID, NAME, totalE) |>
+  left_join(
+    RESIDENTIAL_BY_TRACT,
+    by = "GEOID"
+  ) |>
+  mutate(
+    residential_area = tidyr::replace_na(residential_area, 0),
+    residential_units = tidyr::replace_na(residential_units, 0)
+  )
+```
+
+```{r}
+## Measure relationships between population and housing
+cor(
+  NYC_TRACT_HOUSING$totalE,
+  NYC_TRACT_HOUSING$residential_units,
+  use = "complete.obs"
+)
+
+cor(
+  NYC_TRACT_HOUSING$totalE,
+  NYC_TRACT_HOUSING$residential_area,
+  use = "complete.obs"
+)
+```
+
+```{r}
+## Population vs. residential units
+ggplot(NYC_TRACT_HOUSING,
+       aes(x = residential_units, y = totalE)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(
+    title = "Population vs. Residential Units Across NYC Census Tracts",
+    x = "Residential Units",
+    y = "Total Population"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+## Population vs. residential building area
+ggplot(NYC_TRACT_HOUSING,
+       aes(x = residential_area, y = totalE)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(
+    title = "Population vs. Residential Building Area Across NYC Census Tracts",
+    x = "Residential Building Area (Square Feet)",
+    y = "Total Population"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# 8. What NTAs Have the Highest Buildings?
+
+## Calculate building heights by NTA
+BUILDING_HEIGHT_BY_NTA <- PLUTO_NTA |>
+  sf::st_drop_geometry() |>
+  filter(
+    !is.na(nta2020),
+    !is.na(numfloors),
+    numfloors > 0
+  ) |>
+  group_by(nta2020, ntaname) |>
+  summarise(
+    average_floors = mean(numfloors, na.rm = TRUE),
+    max_floors = max(numfloors, na.rm = TRUE),
+    building_count = n(),
+    .groups = "drop"
+  ) |>
+  arrange(desc(max_floors))
+```
+
+```{r}
+## Display the 10 NTAs with the tallest buildings
+print(head(BUILDING_HEIGHT_BY_NTA, 10), width = Inf)
+```
+
+```{r}
+## Visualize the tallest buildings by NTA
+BUILDING_HEIGHT_BY_NTA |>
+  slice_max(max_floors, n = 10, with_ties = FALSE) |>
+  ggplot(aes(
+    x = reorder(ntaname, max_floors),
+    y = max_floors
+  )) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "NYC Neighborhoods with the Tallest Buildings",
+    x = "Neighborhood",
+    y = "Maximum Number of Floors"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# 9. How Does Population Density Vary Across NYC?
+
+## Calculate Korean population percentage by neighborhood
+NYC_NTA_DENSITY <- NYC_NTA_POP |>
+  mutate(
+    korean_pct = (koreanE / totalE) * 100
+  )
+```
+
+```{r}
+## Visualize Korean population distribution across NYC neighborhoods
+ggplot(NYC_NTA_DENSITY) +
+  geom_sf(aes(fill = korean_pct), color = "white", linewidth = 0.1) +
+  scale_fill_viridis_c(
+    name = "Korean Population (%)",
+    option = "plasma"
+  ) +
+  labs(
+    title = "Korean Population Distribution Across NYC",
+    subtitle = "Percentage of neighborhood population identifying as Korean",
+    caption = "Source: American Community Survey 2024 5-Year Estimates"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# 10. How Many New Yorkers Live in Primarily Commercial Areas?
+
+## Calculate commercial and residential properties by NTA
+LANDUSE_BY_NTA <- PLUTO_NTA |>
+  sf::st_drop_geometry() |>
+  filter(!is.na(nta2020)) |>
+  group_by(nta2020, ntaname) |>
+  summarise(
+    commercial_properties = sum(landuse == 5, na.rm = TRUE),
+    residential_properties = sum(landuse == 1, na.rm = TRUE),
+    total_properties = n(),
+    commercial_pct = commercial_properties / total_properties * 100,
+    .groups = "drop"
+  )
+```
+
+```{r}
+## Identify primarily commercial neighborhoods
+COMMERCIAL_NTAS <- LANDUSE_BY_NTA |>
+  filter(commercial_pct > 50) |>
+  arrange(desc(commercial_pct))
+
+print(COMMERCIAL_NTAS, n = Inf)
+```
+
+```{r}
+## Estimate population in primarily commercial neighborhoods
+COMMERCIAL_POPULATION <- COMMERCIAL_NTAS |>
+  left_join(
+    NYC_NTA_POP |>
+      sf::st_drop_geometry() |>
+      select(nta2020, totalE),
+    by = "nta2020"
+  )
+
+TOTAL_COMMERCIAL_POPULATION <- sum(
+  COMMERCIAL_POPULATION$totalE,
+  na.rm = TRUE
+)
+
+TOTAL_COMMERCIAL_POPULATION
+```
+
+Based on the analysis, approximately 23,035 New Yorkers live in neighborhoods that could be described as primarily commercial.
+
+# Korean Americans: From Hawaii to New York City
+
+Korean immigration to the United States began in significant numbers between 1903 and 1905, when more than 7,000 Koreans arrived in Hawaii to work on sugar plantations. Later migration increased following the Korean War, and the Immigration and Nationality Act of 1965 created greater opportunities for Korean immigrants to settle in the United States through family reunification and employment.
+New York City is a major destination for Korean immigrants. Flushing, Bayside, and Little Neck, developed large Korean American communities upheld by businesses, churches, and cultural organizations. According to my analysis of the 2024 American Community Survey, New York City has approximately 92,002 Korean residents, making up about 1.08% of its total population of 8,483,844. Korean residents live throughout other parts of the city, showing that the community extends beyond its traditional neighborhoods.
+Korean Americans live throughout the country, with the largest communities being in California and Hawaii. My analysis identified five metropolitan areas outside New York with the highest Korean population shares. Honolulu, Hawaii ranks first, with 42,534 Korean residents, or 4.25% of its population. Los Angeles has the largest Korean population among these areas, with 343,006 residents, representing 2.64%. San Jose follows with 43,894 (2.23%), Seattle with 85,648 (2.11%), and Kahului-Wailuku, Hawaii, with 3,045 (1.85%).
+The patterns in this data reflect both historical migration and the opportunities that attracted Korean immigrants to different regions. Hawaii's early communities helped establish a foundation for later generations, while cities such as Los Angeles and New York became major centers of Korean American life. Today, Korean Americans contribute to the cultural and economic diversity of communities throughout the United States.
+
+```{r}
+#| label: fig-nyc-korean
+#| fig-cap: "Korean population share across New York City Neighborhood Tabulation Areas, 2024 ACS 5-Year Estimates"
+
+library(ggplot2)
+
+ggplot(NYC_NTA_POP) +
+  geom_sf(aes(fill = korean_pct), color = "white", linewidth = 0.1) +
+  scale_fill_viridis_c(
+    name = "Korean population (%)",
+    option = "magma"
+  ) +
+  labs(
+    title = "Where Korean New Yorkers Live",
+    subtitle = "Korean population as a percentage of each neighborhood's population",
+    caption = "Source: 2024 American Community Survey 5-Year Estimates"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-us-korean-metros
+#| fig-cap: "Five metropolitan areas outside New York with the highest Korean population shares, 2024 ACS 5-Year Estimates"
+
+## Get metropolitan area boundaries
+CBSA_BOUNDARIES <- tigris::core_based_statistical_areas(
+  year = 2024,
+  cb = TRUE
+)
+
+## Match the five metro areas to their boundaries
+TOP_METRO_MAP <- CBSA_BOUNDARIES |>
+  inner_join(
+    TOP_KOREAN_METROS |>
+      mutate(GEOID = as.character(GEOID)) |>
+      select(GEOID, korean_pct),
+    by = "GEOID"
+  )
+
+## Get state boundaries for geographic context
+US_STATES <- tigris::states(
+  year = 2024,
+  cb = TRUE
+) |>
+  filter(!STUSPS %in% c("PR", "VI", "GU", "MP", "AS"))
+
+## Draw map
+ggplot() +
+  geom_sf(
+    data = US_STATES,
+    fill = "grey95",
+    color = "white",
+    linewidth = 0.2
+  ) +
+  geom_sf(
+    data = TOP_METRO_MAP,
+    aes(fill = korean_pct),
+    color = "black",
+    linewidth = 0.3
+  ) +
+  scale_fill_viridis_c(
+    name = "Korean population (%)",
+    option = "magma"
+  ) +
+  labs(
+    title = "Where Korean Americans Live Across the United States",
+    subtitle = "Five metropolitan areas with the highest Korean population shares outside New York",
+    caption = "Source: 2024 American Community Survey 5-Year Estimates"
+  ) +
+  theme_minimal()
+```
