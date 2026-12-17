@@ -1,0 +1,44 @@
+---
+
+---
+title: "NYC Waste Generation and Management"
+author: "Dembo Ceesay"
+format: html
+---
+
+# Individual Report
+
+## Research Question
+
+Which products, materials, and packaging categories contribute most to waste generation in NYC, and how do their waste-management outcomes differ?
+
+## 1. Introduction
+
+*Report section in progress.*
+
+## 2. Data Acquisition and Sources
+
+*Report section in progress.*
+
+## 3. Data Cleaning and Methodology
+
+*Report section in progress.*
+
+## 4. Exploratory Data Analysis
+
+*Report section in progress.*
+
+## 5. Results and Analysis
+
+*Report section in progress.*
+
+## 6. Discussion and Limitations
+
+*Report section in progress.*
+
+## 7. Conclusion
+
+*Report section in progress.*
+
+---
+
