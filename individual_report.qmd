@@ -3,7 +3,9 @@
 ---
 title: "NYC Waste Generation and Management"
 author: "Dembo Ceesay"
-format: html
+format:
+  html:
+    embed-resources: true
 ---
 
 # Individual Report
@@ -247,16 +249,22 @@ Once again, the analysis found that a small number of material categories accoun
 # Rank residential waste categories
 waste_ranked <- main_sort_residential %>%
   arrange(desc(aggregate_percent))
+```
 
+```{r}
 # Calculate the combined share of the top five and top ten
 top_five_share <- waste_ranked %>%
   slice_head(n = 5) %>%
   summarise(total = sum(aggregate_percent, na.rm = TRUE))
+```  
 
+```{r}
 top_ten_share <- waste_ranked %>%
   slice_head(n = 10) %>%
   summarise(total = sum(aggregate_percent, na.rm = TRUE))
+```
 
+```{r}
 # Display the results
 top_five_share
 top_ten_share
