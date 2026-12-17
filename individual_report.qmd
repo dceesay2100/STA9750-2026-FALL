@@ -1,14 +1,14 @@
 ---
 
 ---
-title: "NYC Waste Generation and Management"
+title: "STA 9750 Individual Report"
 author: "Dembo Ceesay"
 format:
   html:
     embed-resources: true
 ---
 
-# Individual Report
+# NYC Waste Generation and Management
 
 # Research Question
 
@@ -379,7 +379,7 @@ This analysis examined which products, materials, and packaging categories contr
 
 
 
-Works Cited 
+# Works Cited 
 New York City Department of Sanitation. (2023). *2023 waste characterization study: Main sort results* [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/bpea-2i5q
 
 New York City Department of Sanitation. (2023). *2023 waste characterization study: Subsort results* [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/pum2-pec2
