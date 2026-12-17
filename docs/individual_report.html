@@ -24,6 +24,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -121,41 +156,584 @@ ul.task-list li input[type="checkbox"] {
 <hr>
 <section id="individual-report" class="level1">
 <h1>Individual Report</h1>
-<section id="research-question" class="level2">
-<h2 class="anchored" data-anchor-id="research-question">Research Question</h2>
+</section>
+<section id="research-question" class="level1">
+<h1>Research Question</h1>
 <p>Which products, materials, and packaging categories contribute most to waste generation in NYC, and how do their waste-management outcomes differ?</p>
 </section>
-<section id="introduction" class="level2">
-<h2 class="anchored" data-anchor-id="introduction">1. Introduction</h2>
-<p><em>Report section in progress.</em></p>
+<section id="introduction" class="level1">
+<h1>1. Introduction</h1>
+<p>New York City has had longstanding issues with managing its waste output. Being the largest city in the world, it produces several million tons of waste across different streams. A combination of the city’s incinerators shutting down in the 1990s, its landfill closing in 2001, a lack of space for loose garbage bags, and struggles diverting waste to be recycled, has left NYC struggling with waste management for decades. In order to solve this issue and in turn reduce pollution, understanding the composition of waste is important. It can help track which methods of collection and diversion are effective. My team and I have focused on answering the question, “How has the growth and management of waste contributed to environmental pollution in New York City?” In doing so, we hope to identify the most harmful gaps in the city’s systems and find ways to mitigate them. The area I will focus on is waste composition, attempting to answer the question, “Which products, materials, and packaging categories contribute most to waste generation in NYC, and how do their waste management outcomes differ?”. By answering this I can pinpoint which categories contribute to the growth of waste mentioned, and whether its management of certain categories varies in effectiveness. Different materials require different approaches when it comes to management, so these differences will likely be crucial in determining which methods need to be reassessed.</p>
 </section>
-<section id="data-acquisition-and-sources" class="level2">
-<h2 class="anchored" data-anchor-id="data-acquisition-and-sources">2. Data Acquisition and Sources</h2>
-<p><em>Report section in progress.</em></p>
+<section id="data-acquisition-and-sources" class="level1">
+<h1>2. Data Acquisition and Sources</h1>
+<p>I utilized three different data sources for this analysis. Each one is data collected from New York City’s Department of Sanitation (DSNY).</p>
+<section id="dsny-main-sort-dataset" class="level2">
+<h2 class="anchored" data-anchor-id="dsny-main-sort-dataset">2.1 DSNY Main Sort Dataset</h2>
+<p>The first is the Main Sort Results taken from DSNY’s 2023 Waste Characterization Study, published through NYC Open data. The dataset contains 2,112 observations across 11 columns and organizes waste into broad material categories. Relevant variables include Material Group, Material Category, Aggregate Percent, Refuse Percent, MGP Percent, Paper Percent, and Organics Percent. These variables allow the analysis to examine the relative composition of residential waste and compare the materials found across different collection streams.</p>
 </section>
-<section id="data-cleaning-and-methodology" class="level2">
-<h2 class="anchored" data-anchor-id="data-cleaning-and-methodology">3. Data Cleaning and Methodology</h2>
-<p><em>Report section in progress.</em></p>
+<section id="dsny-subsort-dataset" class="level2">
+<h2 class="anchored" data-anchor-id="dsny-subsort-dataset">2.2 DSNY Subsort Dataset</h2>
+<p>I also utilized the Subsort Results from the same Waste Characterization Study. They provided a much more detailed view of individual materials, products and packaging categories. It has 18,172 observations, with more specific classifications than the Main Sort Results. This level of detail is necessary because it allows the analysis to distinguish between materials like loose food, food packaging, paper products and plastic bags.</p>
 </section>
-<section id="exploratory-data-analysis" class="level2">
-<h2 class="anchored" data-anchor-id="exploratory-data-analysis">4. Exploratory Data Analysis</h2>
-<p><em>Report section in progress.</em></p>
+<section id="additional-dsny-data-sources" class="level2">
+<h2 class="anchored" data-anchor-id="additional-dsny-data-sources">2.3 Additional DSNY Data Sources</h2>
+<p>In addition, this analysis uses DSNY’s Fiscal Year 2023 Municipal Refuse and Recycling Statistics. This provides information about the actual quantities of waste disposed of and diverted through the city’s curbside and containerized collection system. This provides an additional perspective on how different waste streams are managed and allows for comparison between the composition of residential waste and reported collection and diversion outcomes.</p>
+<p>Together, these sources provide a detailed perspective on NYC waste management. The analysis focuses on annual, residential observations. This provides consistency by not having to take NYCHA, schools, or seasonal samples into account. The FY2023 collection statistics are examined separately from the Main and Subsort results because they cover a broader collection of categories and do not represent the exact same population.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load required packages</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.2.1     ✔ readr     2.2.0
+✔ forcats   1.0.1     ✔ stringr   1.6.0
+✔ ggplot2   4.0.3     ✔ tibble    3.3.1
+✔ lubridate 1.9.5     ✔ tidyr     1.3.2
+✔ purrr     1.2.2     
+── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (&lt;http://conflicted.r-lib.org/&gt;) to force all conflicts to become errors</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Download DSNY Main Sort data</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>main_sort <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"https://data.cityofnewyork.us/api/v3/views/bpea-2i5q/export.csv?accessType=DOWNLOAD"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Rows: 2112 Columns: 11
+── Column specification ────────────────────────────────────────────────────────
+Delimiter: ","
+chr (11): Material Group, Material Category, DSNY Diversion Summary Category...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Download DSNY Subsort data</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>subsort <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"https://data.cityofnewyork.us/api/v3/views/pum2-pec2/export.csv?accessType=DOWNLOAD"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Rows: 18172 Columns: 12
+── Column specification ────────────────────────────────────────────────────────
+Delimiter: ","
+chr (12): Material Group, Main Material Category, Subcategory, DSNY Diversio...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Inspect the downloaded datasets</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(main_sort)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 2,112
+Columns: 11
+$ `Material Group`                                                                      &lt;chr&gt; …
+$ `Material Category`                                                                   &lt;chr&gt; …
+$ `DSNY Diversion Summary Category`                                                     &lt;chr&gt; …
+$ `Aggregate Percent`                                                                   &lt;chr&gt; …
+$ `Refuse Percent`                                                                      &lt;chr&gt; …
+$ `MGP (Metal, Glass, Plastic) Percent`                                                 &lt;chr&gt; …
+$ `Paper Percent`                                                                       &lt;chr&gt; …
+$ `Organics Percent`                                                                    &lt;chr&gt; …
+$ `Generator (Aggregate, Residential, Schools, NYCHA, Litter Baskets)`                  &lt;chr&gt; …
+$ `Residential Strata (Citywide, HDHI, HDLI, HDMI, LDHI, LDLI, LDMI, MDHI, MDLI, MDMI)` &lt;chr&gt; …
+$ `Period (Annual, Season 1, Season 2)`                                                 &lt;chr&gt; …</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(subsort)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 18,172
+Columns: 12
+$ `Material Group`                                                                      &lt;chr&gt; …
+$ `Main Material Category`                                                              &lt;chr&gt; …
+$ Subcategory                                                                           &lt;chr&gt; …
+$ `DSNY Diversion Summary Category`                                                     &lt;chr&gt; …
+$ `Aggregate Percent`                                                                   &lt;chr&gt; …
+$ `Refuse Percent`                                                                      &lt;chr&gt; …
+$ `MGP (Metal, Glass, Plastic) Percent`                                                 &lt;chr&gt; …
+$ `Paper Percent`                                                                       &lt;chr&gt; …
+$ `Organics Percent`                                                                    &lt;chr&gt; …
+$ `Generator (Aggregate, Residential, Schools, NYCHA, Litter Baskets)`                  &lt;chr&gt; …
+$ `Residential Strata (Citywide, HDHI, HDLI, HDMI, LDHI, LDLI, LDMI, MDHI, MDLI, MDMI)` &lt;chr&gt; …
+$ `Period (Annual, Season 1, Season 2)`                                                 &lt;chr&gt; …</code></pre>
+</div>
+</div>
 </section>
-<section id="results-and-analysis" class="level2">
-<h2 class="anchored" data-anchor-id="results-and-analysis">5. Results and Analysis</h2>
-<p><em>Report section in progress.</em></p>
 </section>
-<section id="discussion-and-limitations" class="level2">
-<h2 class="anchored" data-anchor-id="discussion-and-limitations">6. Discussion and Limitations</h2>
-<p><em>Report section in progress.</em></p>
+<section id="data-cleaning-and-methodology" class="level1">
+<h1>3. Data Cleaning and Methodology</h1>
+<section id="filtering-the-datasets" class="level2">
+<h2 class="anchored" data-anchor-id="filtering-the-datasets">3.1 Filtering the Datasets</h2>
+<p>The original DSNY Main Sort and Subsort datasets included observations from different waste generators, geographic groupings, and time periods. To make the analysis consistent and focused on residential waste, both datasets were filtered to include annual, citywide residential observations only. The Main Sort dataset was used to identify the largest waste categories and the Subsort dataset provided more detailed information on individual materials and categories. After filtering the Subsort dataset had a total of 826 observations</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load packages</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(janitor)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>
+Attaching package: 'janitor'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>The following objects are masked from 'package:stats':
+
+    chisq.test, fisher.test</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Clean column names</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>main_sort_clean <span class="ot">&lt;-</span> main_sort <span class="sc">%&gt;%</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>()</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>subsort_clean <span class="ot">&lt;-</span> subsort <span class="sc">%&gt;%</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>()</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Filter Main Sort to annual, citywide residential observations</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>main_sort_residential <span class="ot">&lt;-</span> main_sort_clean <span class="sc">%&gt;%</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">generator =</span> <span class="fu">matches</span>(<span class="st">"^generator"</span>),</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">residential_strata =</span> <span class="fu">matches</span>(<span class="st">"^residential_strata"</span>),</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">period =</span> <span class="fu">matches</span>(<span class="st">"^period"</span>)</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    generator <span class="sc">==</span> <span class="st">"Residential"</span>,</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    period <span class="sc">==</span> <span class="st">"Annual"</span>,</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    residential_strata <span class="sc">==</span> <span class="st">"Citywide"</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Filter Subsort to annual, citywide residential observations</span></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>subsort_residential <span class="ot">&lt;-</span> subsort_clean <span class="sc">%&gt;%</span></span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">generator =</span> <span class="fu">matches</span>(<span class="st">"^generator"</span>),</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    <span class="at">residential_strata =</span> <span class="fu">matches</span>(<span class="st">"^residential_strata"</span>),</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">period =</span> <span class="fu">matches</span>(<span class="st">"^period"</span>)</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(</span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>    generator <span class="sc">==</span> <span class="st">"Residential"</span>,</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>    period <span class="sc">==</span> <span class="st">"Annual"</span>,</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>    residential_strata <span class="sc">==</span> <span class="st">"Citywide"</span></span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 </section>
-<section id="conclusion" class="level2">
-<h2 class="anchored" data-anchor-id="conclusion">7. Conclusion</h2>
-<p><em>Report section in progress.</em></p>
-<hr>
+<section id="cleaning-and-preparing-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="cleaning-and-preparing-the-data">3.2 Cleaning and Preparing the Data</h2>
+<p>After filtering the datasets, the percentage fields were converted into numeric values so that they could be sorted, compared, and summarized. The Aggregate Percent field represented each material category’s share of the overall waste composition so it was especially important. Missing values were checked to ensure that they would not interfere with the calculation. The analysis ranked material categories by their Aggregate Percent values to identify the largest contributors to residential waste. The Main Sort and Subsort datasets were analyzed separately, because combining their percentages would risk overlapping values.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Convert percentage fields to numeric values</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>main_sort_residential <span class="ot">&lt;-</span> main_sort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">ends_with</span>(<span class="st">"_percent"</span>),</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>      <span class="sc">~</span> readr<span class="sc">::</span><span class="fu">parse_number</span>(<span class="fu">as.character</span>(.x))</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>subsort_residential <span class="ot">&lt;-</span> subsort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>      <span class="fu">ends_with</span>(<span class="st">"_percent"</span>),</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>      <span class="sc">~</span> readr<span class="sc">::</span><span class="fu">parse_number</span>(<span class="fu">as.character</span>(.x))</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Check missing Aggregate Percent values</span></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(main_sort_residential<span class="sc">$</span>aggregate_percent))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(subsort_residential<span class="sc">$</span>aggregate_percent))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+</div>
+</section>
+<section id="analytical-approach" class="level2">
+<h2 class="anchored" data-anchor-id="analytical-approach">3.3 Analytical Approach</h2>
+<p>The analysis used descriptive statistics and category rankings to examine the composition of NYC residential waste. To find the largest categories, materials were sorted from highest to lowest Aggregate Percent. The leading categories were grouped into broader material types. The FY2023 collection statistics were used to measure a different aspect of the city’s waste system in waste management so they were not combined with any percentages.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rank Main Sort categories</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>main_sort_ranked <span class="ot">&lt;-</span> main_sort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(aggregate_percent))</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Rank Subsort categories</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>subsort_ranked <span class="ot">&lt;-</span> subsort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(aggregate_percent))</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the top 10 Main Sort categories</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>main_sort_ranked <span class="sc">%&gt;%</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(material_category, aggregate_percent) <span class="sc">%&gt;%</span></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 2
+   material_category                               aggregate_percent
+   &lt;chr&gt;                                                       &lt;dbl&gt;
+ 1 Food: Loose                                                  14.5
+ 2 Compostable: Other Soiled Paper/Waxed OCC/Kraft               8.7
+ 3 Plain OCC/Kraft Paper                                         7.2
+ 4 Mixed Low Grade Paper                                         7.1
+ 5 Yard Waste                                                    5.7
+ 6 Disposable Diapers &amp; Sanitary Products                        4.7
+ 7 Food: Open Packaging                                          4.6
+ 8 Film: Garbage Bags                                            3.9
+ 9 Fines                                                         3.1
+10 Animal By-Products                                            1.9</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the top 15 Subsort categories</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>subsort_ranked <span class="sc">%&gt;%</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(main_material_category, subcategory, aggregate_percent) <span class="sc">%&gt;%</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">15</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 15 × 3
+   main_material_category                          subcategory aggregate_percent
+   &lt;chr&gt;                                           &lt;chr&gt;                   &lt;dbl&gt;
+ 1 Food: Loose                                     Food: Loose              14.5
+ 2 Compostable: Other Soiled Paper/Waxed OCC/Kraft Compostabl…               8.6
+ 3 Plain OCC/Kraft Paper                           Plain OCC/…               6.7
+ 4 Mixed Low Grade Paper                           Mixed Low …               6.7
+ 5 Yard Waste                                      Yard Waste                5.7
+ 6 Disposable Diapers &amp; Sanitary Products          Disposable…               4.7
+ 7 Food: Open Packaging                            Food: Open…               4.6
+ 8 Film: Garbage Bags                              Film: Garb…               3.9
+ 9 Fines                                           Fines                     3.1
+10 Animal By-Products                              Animal By-…               1.9
+11 Other C&amp;D Debris Not Elsewhere Classified       Other C&amp;D …               1.9
+12 Textiles: Non-Clothing                          Textiles: …               1.8
+13 Food: Intact Packaging                          Food: Inta…               1.5
+14 Other Non-recyclable Paper                      Other Non-…               1.4
+15 Miscellaneous Inorganics                        Miscellane…               1.3</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Check the dimensions after filtering</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(main_sort_residential)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 96 11</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(subsort_residential)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 826  12</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the total of the Subsort percentages</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(subsort_residential<span class="sc">$</span>aggregate_percent, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 97.8</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Check the number of missing Subsort percentages</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(subsort_residential<span class="sc">$</span>aggregate_percent))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="exploratory-data-analysis" class="level1">
+<h1>4. Exploratory Data Analysis</h1>
+<section id="overall-residential-waste-composition" class="level2">
+<h2 class="anchored" data-anchor-id="overall-residential-waste-composition">4.1 Overall Residential Waste Composition</h2>
+<p>The exploratory analysis began by examining the distribution of residential waste across the categories in the Main Sort dataset. After ranking them by their Aggregate Percent, it was found that a small number of categories accounted for a large share of the waste stream. Loose Food was the largest category, representing 14.5% of residential waste. Soiled Paper/Waxed OCC accounted for 8.7%, followed by Plain OCC/Kraft at 7.2%, Mixed Low Grade at 7.1%, and Yard Waste at 5.7%. All together, the ten largest categories represented 61.4% of residential waste. The results display that residential waste is concentrated in several major categories instead of being evenly distributed. Food and paper related waste are especially prominent.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rank residential waste categories</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>top_10_waste <span class="ot">&lt;-</span> main_sort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(aggregate_percent)) <span class="sc">%&gt;%</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">10</span>)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the top 10 categories</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>top_10_waste <span class="sc">%&gt;%</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(material_category, aggregate_percent)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 2
+   material_category                               aggregate_percent
+   &lt;chr&gt;                                                       &lt;dbl&gt;
+ 1 Food: Loose                                                  14.5
+ 2 Compostable: Other Soiled Paper/Waxed OCC/Kraft               8.7
+ 3 Plain OCC/Kraft Paper                                         7.2
+ 4 Mixed Low Grade Paper                                         7.1
+ 5 Yard Waste                                                    5.7
+ 6 Disposable Diapers &amp; Sanitary Products                        4.7
+ 7 Food: Open Packaging                                          4.6
+ 8 Film: Garbage Bags                                            3.9
+ 9 Fines                                                         3.1
+10 Animal By-Products                                            1.9</code></pre>
+</div>
+</div>
+</section>
+<section id="patterns-across-material-groups" class="level2">
+<h2 class="anchored" data-anchor-id="patterns-across-material-groups">4.2 Patterns Across Material Groups</h2>
+<p>The analysis also examined the broader material groups to investigate how different types of waste contribute to overall waste stream. Patterns are identifiable by looking beyond individual categories. As previously alluded to, among ten largest categories food and paper related materials are the most common with food at approximately 34.5% and paper at 23.0%.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Bar chart of the top 10 residential waste categories</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  top_10_waste,</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">aes</span>(</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="fu">reorder</span>(material_category, aggregate_percent),</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> aggregate_percent</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>() <span class="sc">+</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_flip</span>() <span class="sc">+</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Top 10 Categories in NYC Residential Waste"</span>,</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Material Category"</span>,</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Share of Residential Waste (%)"</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="individual_report_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the total percentage for each material group</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>material_group_totals <span class="ot">&lt;-</span> main_sort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(material_group) <span class="sc">%&gt;%</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">total_percent =</span> <span class="fu">sum</span>(aggregate_percent, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(total_percent))</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Display material group totals</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>material_group_totals</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 9 × 2
+  material_group total_percent
+  &lt;chr&gt;                  &lt;dbl&gt;
+1 Organics                43.6
+2 Paper                   26.9
+3 Plastic                 14.9
+4 Glass                    4.6
+5 Metal                    4.1
+6 C&amp;D                      3.2
+7 Miscellaneous            1.4
+8 Electronics              0.6
+9 HHW                      0.4</code></pre>
+</div>
+</div>
+</section>
+<section id="more-detailed-material-categories" class="level2">
+<h2 class="anchored" data-anchor-id="more-detailed-material-categories">4.3 More Detailed Material Categories</h2>
+<p>The additional detail afforded by the Subsort dataset helped provide a basis for examining the types of materials that contribute to residential waste. Overall, it echoed the analysis of the Main Sort dataset, with food waste, paper, and other organic materials as important contributors to NYC’s residential waste stream. These patterns provide the foundation for the more detailed comparisons of waste management outcomes in the next section.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Identify the available Subsort columns</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(subsort_residential)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] "material_group"                  "main_material_category"         
+ [3] "subcategory"                     "dsny_diversion_summary_category"
+ [5] "aggregate_percent"               "refuse_percent"                 
+ [7] "mgp_metal_glass_plastic_percent" "paper_percent"                  
+ [9] "organics_percent"                "generator"                      
+[11] "residential_strata"              "period"                         </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rank the detailed Subsort categories</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>top_subsort <span class="ot">&lt;-</span> subsort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(aggregate_percent)) <span class="sc">%&gt;%</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">15</span>)</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the top detailed categories</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>top_subsort <span class="sc">%&gt;%</span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="fu">where</span>(is.character), aggregate_percent)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 15 × 8
+   material_group main_material_category      subcategory dsny_diversion_summa…¹
+   &lt;chr&gt;          &lt;chr&gt;                       &lt;chr&gt;       &lt;chr&gt;                 
+ 1 Organics       Food: Loose                 Food: Loose Organics Suitable for…
+ 2 Paper          Compostable: Other Soiled … Compostabl… Organics Suitable for…
+ 3 Paper          Plain OCC/Kraft Paper       Plain OCC/… Designated Paper      
+ 4 Paper          Mixed Low Grade Paper       Mixed Low … Designated Paper      
+ 5 Organics       Yard Waste                  Yard Waste  Organics Suitable for…
+ 6 Organics       Disposable Diapers &amp; Sanit… Disposable… Other (Non-Divertable)
+ 7 Organics       Food: Open Packaging        Food: Open… Organics Suitable for…
+ 8 Plastic        Film: Garbage Bags          Film: Garb… Other (Non-Divertable)
+ 9 Organics       Fines                       Fines       Other (Non-Divertable)
+10 Organics       Animal By-Products          Animal By-… Other (Non-Divertable)
+11 C&amp;D            Other C&amp;D Debris Not Elsew… Other C&amp;D … C &amp; D                 
+12 Organics       Textiles: Non-Clothing      Textiles: … Textiles              
+13 Organics       Food: Intact Packaging      Food: Inta… Organics Suitable for…
+14 Paper          Other Non-recyclable Paper  Other Non-… Other (Non-Divertable)
+15 Miscellaneous  Miscellaneous Inorganics    Miscellane… Other (Non-Divertable)
+# ℹ abbreviated name: ¹​dsny_diversion_summary_category
+# ℹ 4 more variables: generator &lt;chr&gt;, residential_strata &lt;chr&gt;, period &lt;chr&gt;,
+#   aggregate_percent &lt;dbl&gt;</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="results-and-analysis" class="level1">
+<h1>5. Results and Analysis</h1>
+<section id="the-largest-contributors-to-residential-waste" class="level2">
+<h2 class="anchored" data-anchor-id="the-largest-contributors-to-residential-waste">5.1 The Largest Contributors to Residential Waste</h2>
+<p>Once again, the analysis found that a small number of material categories accounted for most of NYC’s residential waste. Loose being the largest category at 14.5% followed by Soiled Paper/Waxed OCC at 8.7%, Plain OCC/Kraft at 7.2%, Mixed Low Grade at 7.1%, and Yard Waste at 5.7%. These findings are important because they identify a specific area where waste diversion efforts can have the biggest impact. For example improving the recovery of recyclable paper and cardboard would address materials that make up a considerable portion of the residential waste stream.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rank residential waste categories</span></span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>waste_ranked <span class="ot">&lt;-</span> main_sort_residential <span class="sc">%&gt;%</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(aggregate_percent))</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the combined share of the top five and top ten</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>top_five_share <span class="ot">&lt;-</span> waste_ranked <span class="sc">%&gt;%</span></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">5</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">sum</span>(aggregate_percent, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>top_ten_share <span class="ot">&lt;-</span> waste_ranked <span class="sc">%&gt;%</span></span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">10</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">total =</span> <span class="fu">sum</span>(aggregate_percent, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the results</span></span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>top_five_share</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 1
+  total
+  &lt;dbl&gt;
+1  43.2</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>top_ten_share</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 1
+  total
+  &lt;dbl&gt;
+1  61.4</code></pre>
+</div>
+</div>
+</section>
+<section id="the-role-of-organic-and-paper-materials" class="level2">
+<h2 class="anchored" data-anchor-id="the-role-of-organic-and-paper-materials">5.2 The Role of Organic and Paper Materials</h2>
+<p>A closer look at the ten largest categories displays the importance of organic and paper related materials. As mentioned before, organic materials accounted for approximately 34.5% of the combined share represented by the largest ten categories, with paper related materials account for about 23.0%. These findings suggest that household waste management should not focus exclusively on traditional recyclable containers. Food scraps and yard waste should be taken into greater account, and also have their own collection and processing method.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Select the top ten categories and their waste stream percentages</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>top_ten_streams <span class="ot">&lt;-</span> waste_ranked <span class="sc">%&gt;%</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">10</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>    material_category,</span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    aggregate_percent,</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>    refuse_percent,</span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>    mgp_metal_glass_plastic_percent,</span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>    paper_percent,</span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>    organics_percent</span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the comparison</span></span>
+<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>top_ten_streams</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 6
+   material_category     aggregate_percent refuse_percent mgp_metal_glass_plas…¹
+   &lt;chr&gt;                             &lt;dbl&gt;          &lt;dbl&gt;                  &lt;dbl&gt;
+ 1 Food: Loose                        14.5           17.6                    1.2
+ 2 Compostable: Other S…               8.7           10.2                    2.2
+ 3 Plain OCC/Kraft Paper               7.2            2.2                    2.8
+ 4 Mixed Low Grade Paper               7.1            6                      3.2
+ 5 Yard Waste                          5.7            6.8                    0.2
+ 6 Disposable Diapers &amp;…               4.7            5.7                    0.3
+ 7 Food: Open Packaging                4.6            5.4                    1.6
+ 8 Film: Garbage Bags                  3.9            4.2                    3.4
+ 9 Fines                               3.1            3.4                    3.4
+10 Animal By-Products                  1.9            2.3                    0.2
+# ℹ abbreviated name: ¹​mgp_metal_glass_plastic_percent
+# ℹ 2 more variables: paper_percent &lt;dbl&gt;, organics_percent &lt;dbl&gt;</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Reshape the stream data for visualization</span></span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>stream_comparison <span class="ot">&lt;-</span> top_ten_streams <span class="sc">%&gt;%</span></span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    material_category,</span>
+<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>    refuse_percent,</span>
+<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a>    mgp_metal_glass_plastic_percent,</span>
+<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a>    paper_percent,</span>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>    organics_percent</span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(</span>
+<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">cols =</span> <span class="fu">ends_with</span>(<span class="st">"_percent"</span>),</span>
+<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_to =</span> <span class="st">"waste_stream"</span>,</span>
+<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">values_to =</span> <span class="st">"percentage"</span></span>
+<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare categories across waste streams</span></span>
+<span id="cb46-17"><a href="#cb46-17" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(</span>
+<span id="cb46-18"><a href="#cb46-18" aria-hidden="true" tabindex="-1"></a>  stream_comparison,</span>
+<span id="cb46-19"><a href="#cb46-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">aes</span>(</span>
+<span id="cb46-20"><a href="#cb46-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="fu">reorder</span>(material_category, percentage),</span>
+<span id="cb46-21"><a href="#cb46-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> percentage,</span>
+<span id="cb46-22"><a href="#cb46-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">fill =</span> waste_stream</span>
+<span id="cb46-23"><a href="#cb46-23" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb46-24"><a href="#cb46-24" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb46-25"><a href="#cb46-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="st">"dodge"</span>) <span class="sc">+</span></span>
+<span id="cb46-26"><a href="#cb46-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_flip</span>() <span class="sc">+</span></span>
+<span id="cb46-27"><a href="#cb46-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb46-28"><a href="#cb46-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Waste Stream Distribution Among the Top 10 Categories"</span>,</span>
+<span id="cb46-29"><a href="#cb46-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Material Category"</span>,</span>
+<span id="cb46-30"><a href="#cb46-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Percentage"</span>,</span>
+<span id="cb46-31"><a href="#cb46-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">fill =</span> <span class="st">"Waste Stream"</span></span>
+<span id="cb46-32"><a href="#cb46-32" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb46-33"><a href="#cb46-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="individual_report_files/figure-html/unnamed-chunk-12-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="differences-in-waste-management-outcomes" class="level2">
+<h2 class="anchored" data-anchor-id="differences-in-waste-management-outcomes">5.3 Differences in Waste Management Outcomes</h2>
+<p>The waste characterization data also provide information about how materials are distributed across refuse, paper, metal, glass, plastic, and organics streams. These distinctions show that materials do not all enter the same collection stream.</p>
+<p>The collection and diversion data from the Refuse and Recycling Statistics give additional context about how NYC manages waste through their disposal and diversion programs. However, the waste composition percentages and annual collection statistics measure different aspects of the waste system. The composition data describes the materials found in the waste stream, while the annual statistics describe the quantities collected by the city. This difference is important to note when interpreting the results. A material’s presence in the waste stream does not automatically indicate whether it was successfully recycled or composted. Additionally, the overall diversion rate cannot establish the individual recovery rate of every category.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the top ten categories</span></span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>top_ten_streams <span class="sc">%&gt;%</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(material_category, aggregate_percent)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 2
+   material_category                               aggregate_percent
+   &lt;chr&gt;                                                       &lt;dbl&gt;
+ 1 Food: Loose                                                  14.5
+ 2 Compostable: Other Soiled Paper/Waxed OCC/Kraft               8.7
+ 3 Plain OCC/Kraft Paper                                         7.2
+ 4 Mixed Low Grade Paper                                         7.1
+ 5 Yard Waste                                                    5.7
+ 6 Disposable Diapers &amp; Sanitary Products                        4.7
+ 7 Food: Open Packaging                                          4.6
+ 8 Film: Garbage Bags                                            3.9
+ 9 Fines                                                         3.1
+10 Animal By-Products                                            1.9</code></pre>
+</div>
+</div>
+</section>
+<section id="overall-findings" class="level2">
+<h2 class="anchored" data-anchor-id="overall-findings">5.4 Overall Findings</h2>
+<p>Overall, the results show that food, organic materials, paper, and cardboard are major contributors to NYC residential waste. This relatively small number of material categories represent significant opportunities to dramatically improve NYC’s collection system, and in turn, improve its diversion system as well. The findings also highlight the importance of assessing the waste composition of the city in addition to the collection and diversion statistics. In doing so one will not only understand what residents discard, but also how those materials are collected, separated, and diverted. Both are equally important too the evaluation of the city’s waste management system.</p>
+</section>
+</section>
+<section id="discussion-and-limitations" class="level1">
+<h1>6. Discussion and Limitations</h1>
+<section id="implication-for-nyc-waste-management" class="level2">
+<h2 class="anchored" data-anchor-id="implication-for-nyc-waste-management">6.1 Implication for NYC Waste Management</h2>
+<p>The findings of this analysis suggest that improving residential waste management in NYC requires attention to the materials that make up the largest portion of household waste. This creates opportunities to reduce the amount of waste sent for disposal through better waste prevention, recycling, and organics collection. Food waste is particularly important, being the largest individual category. There is a potential opportunity to encourage households to prevent unnecessary food disposal and introduce new programs for organic waste. A collection system for organic waste that starts in the home could reduce disposal and increase diversion. For paper and cardboard, existing collection methods can be improved by reducing contamination as much as possible. Ultimately, effective waste management also depends on collection access, participation, sorting, practices, contamination levels, and the accessibility of processing facilities. Therefore, reducing waste generation and improving the systems that collect it deserve an equal amount of attention.</p>
+</section>
+<section id="connection-to-environmental-pollution" class="level2">
+<h2 class="anchored" data-anchor-id="connection-to-environmental-pollution">6.2 Connection to Environmental Pollution</h2>
+<p>These findings contribute to the team’s broader research question relating to how waste generation and management contribute to environmental pollution in NYC. Identifying the materials that make up residential waste helps establish which categories should receive attention when evaluating the city’s current system. The environmental problems caused by the disposal of large amounts of waste is well documented, and successfully recycling/diverting is important to mitigating this reality.</p>
+</section>
+<section id="limitations-of-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="limitations-of-the-data">6.3 Limitations of the Data</h2>
+<p>There are several limitations of the data in this analysis that must be considered.</p>
+<p>First, the DSNY waste characterization study was conducted during Fall 2022 and Spring 2023. Due to this, the observation might not exactly reflect the realities of waste management today. Even so, they provide an insightful picture of NYC’s general waste landscape.</p>
+<p>Second, this analysis focuses on annual, citywide residential data. It is most relevant to households and does not consider schools, NYCHA properties, and street garbage bins. Therefore, it is not a complete representation of all waste across NYC.</p>
+<p>Finally, the waste management data and annual collection statistics measure different aspects of waste management. While individual categories are listed in the composition, the same cannot be said for the waste management data. This greatly limits comparisons between the outcomes of specific materials.</p>
+</section>
+<section id="opportunities-for-future-research" class="level2">
+<h2 class="anchored" data-anchor-id="opportunities-for-future-research">6.4 Opportunities for Future Research</h2>
+<p>Future research could build upon these findings by examining changes in residential waste composition over the course of several years and comparing patterns across different areas in NYC. The amount of citizens participating in recycling could also be analyzed. Researching the relationship between waste data and the amount of emissions from processing could also help create a better understanding of how management can directly cause pollution.</p>
+<p>Overall, this analysis can be used as a foundation on which a more exhaustive study on the relationship between waste management and pollution can be built.</p>
+</section>
+</section>
+<section id="conclusion" class="level1">
+<h1>7. Conclusion</h1>
+<p>This analysis examined which products, materials, and packaging categories contribute most to residential waste generation and how their waste management outcomes differ. The findings show that residential waste is concentrated in a small number of categories. Loose Food was the largest single category, with yard waste and paper not far behind it. These results highlight the importance of waste diversion. Improving recycling practices and expanding organics collection would help address the largest contributors to household waste, and could ultimately help solve NYC’s waste challenges.</p>
+<p>Works Cited New York City Department of Sanitation. (2023). <em>2023 waste characterization study: Main sort results</em> [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/bpea-2i5q</p>
+<p>New York City Department of Sanitation. (2023). <em>2023 waste characterization study: Subsort results</em> [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/pum2-pec2</p>
+<p>New York City Department of Sanitation. (2023). <em>DSNY collections annual FY2023</em> [Annual report]. https://www.nyc.gov/assets/dsny/downloads/resources/statistics/annual-curbside-collection/dsny-collections-annual-fy2023.pdf</p>
+<p>New York City Department of Sanitation. (n.d.). <em>Total annual collection and diversion</em>. https://www.nyc.gov/site/dsny/resources/statistics/total-annual-collection-diversion.page</p>
+<p>New York City Department of Sanitation. (2023). <em>2023 waste characterization study</em> [Report]. https://www.nyc.gov/assets/dsny/downloads/resources/reports/waste-characterization-studies/2023/wcs-2023.pdf</p>
 
 
-</section>
 </section>
 
 </main> <!-- /main -->

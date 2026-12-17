@@ -8,37 +8,377 @@ format: html
 
 # Individual Report
 
-## Research Question
+# Research Question
 
 Which products, materials, and packaging categories contribute most to waste generation in NYC, and how do their waste-management outcomes differ?
 
-## 1. Introduction
+# 1. Introduction
 
-*Report section in progress.*
+New York City has had longstanding issues with managing its waste output. Being the largest city in the world, it produces several million tons of waste across different streams. A combination of the city’s incinerators shutting down in the 1990s, its landfill closing in 2001, a lack of space for loose garbage bags, and struggles diverting waste to be recycled, has left NYC struggling with waste management for decades. In order to solve this issue and in turn reduce pollution, understanding the composition of waste is important. It can help track which methods of collection and diversion are effective. My team and I have focused on answering the question, “How has the growth and management of waste contributed to environmental pollution in New York City?” In doing so, we hope to identify the most harmful gaps in the city's systems and find ways to mitigate them. The area I will focus on is waste composition, attempting to answer the question, “Which products, materials, and packaging categories contribute most to waste generation in NYC, and how do their waste management outcomes differ?”. By answering this I can pinpoint which categories contribute to the growth of waste mentioned, and whether its management of certain categories varies in effectiveness. Different materials require different approaches when it comes to management, so these differences will likely be crucial in determining which methods need to be reassessed.
 
-## 2. Data Acquisition and Sources
+# 2. Data Acquisition and Sources
 
-*Report section in progress.*
+I utilized three different data sources for this analysis. Each one is data collected from New York City’s Department of Sanitation (DSNY). 
 
-## 3. Data Cleaning and Methodology
+## 2.1 DSNY Main Sort Dataset
 
-*Report section in progress.*
+The first is the Main Sort Results taken from DSNY’s 2023 Waste Characterization Study, published through NYC Open data. The dataset contains 2,112 observations across 11 columns and organizes waste into broad material categories. Relevant variables include Material Group, Material Category, Aggregate Percent, Refuse Percent, MGP Percent, Paper Percent, and Organics Percent. These variables allow the analysis to examine the relative composition of residential waste and compare the materials found across different collection streams.
 
-## 4. Exploratory Data Analysis
+## 2.2 DSNY Subsort Dataset
 
-*Report section in progress.*
+I also utilized the Subsort Results from the same Waste Characterization Study. They provided a much more detailed view of individual materials, products and packaging categories. It has 18,172 observations, with more specific classifications than the Main Sort Results. This level of detail is necessary because it allows the analysis to distinguish between materials like loose food, food packaging, paper products and plastic bags.
 
-## 5. Results and Analysis
 
-*Report section in progress.*
+## 2.3 Additional DSNY Data Sources
 
-## 6. Discussion and Limitations
+In addition, this analysis uses DSNY’s Fiscal Year 2023 Municipal Refuse and Recycling Statistics. This provides information about the actual quantities of waste disposed of and diverted through the city's curbside and containerized collection system. This provides an additional perspective on how different waste streams are managed and allows for comparison between the composition of residential waste and reported collection and diversion outcomes.
 
-*Report section in progress.*
+Together, these sources provide a detailed perspective on NYC waste management. The analysis focuses on annual, residential observations. This provides consistency by not having to take NYCHA, schools, or seasonal samples into account. The FY2023 collection statistics are examined separately from the Main and Subsort results because they cover a broader collection of categories and do not represent the exact same population.
 
-## 7. Conclusion
 
-*Report section in progress.*
+```{r}
+# Load required packages
+library(tidyverse)
 
----
+# Download DSNY Main Sort data
+main_sort <- read_csv(
+  "https://data.cityofnewyork.us/api/v3/views/bpea-2i5q/export.csv?accessType=DOWNLOAD"
+)
+
+# Download DSNY Subsort data
+subsort <- read_csv(
+  "https://data.cityofnewyork.us/api/v3/views/pum2-pec2/export.csv?accessType=DOWNLOAD"
+)
+
+# Inspect the downloaded datasets
+glimpse(main_sort)
+glimpse(subsort)
+```
+
+# 3. Data Cleaning and Methodology
+
+## 3.1 Filtering the Datasets
+
+The original DSNY Main Sort and Subsort datasets included observations from different waste generators, geographic groupings, and time periods. To make the analysis consistent and focused on residential waste, both datasets were filtered to include annual, citywide residential observations only. The Main Sort dataset was used to identify the largest waste categories and the Subsort dataset provided more detailed information on individual materials and categories. After filtering the Subsort dataset had a total of 826 observations
+
+```{r}
+# Load packages
+library(tidyverse)
+library(janitor)
+
+# Clean column names
+main_sort_clean <- main_sort %>%
+  clean_names()
+
+subsort_clean <- subsort %>%
+  clean_names()
+
+# Filter Main Sort to annual, citywide residential observations
+main_sort_residential <- main_sort_clean %>%
+  rename(
+    generator = matches("^generator"),
+    residential_strata = matches("^residential_strata"),
+    period = matches("^period")
+  ) %>%
+  filter(
+    generator == "Residential",
+    period == "Annual",
+    residential_strata == "Citywide"
+  )
+
+# Filter Subsort to annual, citywide residential observations
+subsort_residential <- subsort_clean %>%
+  rename(
+    generator = matches("^generator"),
+    residential_strata = matches("^residential_strata"),
+    period = matches("^period")
+  ) %>%
+  filter(
+    generator == "Residential",
+    period == "Annual",
+    residential_strata == "Citywide"
+  )
+```
+
+## 3.2 Cleaning and Preparing the Data
+
+After filtering the datasets, the percentage fields were converted into numeric values so that they could be sorted, compared, and summarized. The Aggregate Percent field represented each material category’s share of the overall waste composition so it was especially important. Missing values were checked to ensure that they would not interfere with the calculation. The analysis ranked material categories by their Aggregate Percent values to identify the largest contributors to residential waste. The Main Sort and Subsort datasets were analyzed separately, because combining their percentages would risk overlapping values.
+
+```{r}
+# Convert percentage fields to numeric values
+main_sort_residential <- main_sort_residential %>%
+  mutate(
+    across(
+      ends_with("_percent"),
+      ~ readr::parse_number(as.character(.x))
+    )
+  )
+
+subsort_residential <- subsort_residential %>%
+  mutate(
+    across(
+      ends_with("_percent"),
+      ~ readr::parse_number(as.character(.x))
+    )
+  )
+
+# Check missing Aggregate Percent values
+sum(is.na(main_sort_residential$aggregate_percent))
+sum(is.na(subsort_residential$aggregate_percent))
+```
+
+
+## 3.3 Analytical Approach
+
+The analysis used descriptive statistics and category rankings to examine the composition of NYC residential waste. To find the largest categories, materials were sorted from highest to lowest Aggregate Percent. The leading categories were grouped into broader material types. The FY2023 collection statistics were used to measure a different aspect of the city’s waste system in waste management so they were not combined with any percentages.
+
+```{r}
+# Rank Main Sort categories
+main_sort_ranked <- main_sort_residential %>%
+  arrange(desc(aggregate_percent))
+
+# Rank Subsort categories
+subsort_ranked <- subsort_residential %>%
+  arrange(desc(aggregate_percent))
+
+# Display the top 10 Main Sort categories
+main_sort_ranked %>%
+  select(material_category, aggregate_percent) %>%
+  slice_head(n = 10)
+
+# Display the top 15 Subsort categories
+subsort_ranked %>%
+  select(main_material_category, subcategory, aggregate_percent) %>%
+  slice_head(n = 15)
+```
+
+```{r}
+# Check the dimensions after filtering
+dim(main_sort_residential)
+dim(subsort_residential)
+
+# Calculate the total of the Subsort percentages
+sum(subsort_residential$aggregate_percent, na.rm = TRUE)
+
+# Check the number of missing Subsort percentages
+sum(is.na(subsort_residential$aggregate_percent))
+```
+
+# 4. Exploratory Data Analysis
+
+## 4.1 Overall Residential Waste Composition
+
+The exploratory analysis began by examining the distribution of residential waste across the categories in the Main Sort dataset. After ranking them by their Aggregate Percent, it was found that a small number of categories accounted for a large share of the waste stream. Loose Food was the largest category, representing 14.5% of residential waste. Soiled Paper/Waxed OCC accounted for 8.7%, followed by Plain OCC/Kraft at 7.2%, Mixed Low Grade at 7.1%, and Yard Waste at 5.7%. All together, the ten largest categories represented 61.4% of residential waste. The results display that residential waste is concentrated in several major categories instead of being evenly distributed. Food and paper related waste are especially prominent.   
+
+```{r}
+# Rank residential waste categories
+top_10_waste <- main_sort_residential %>%
+  arrange(desc(aggregate_percent)) %>%
+  slice_head(n = 10)
+
+# Display the top 10 categories
+top_10_waste %>%
+  select(material_category, aggregate_percent)
+```
+
+## 4.2 Patterns Across Material Groups
+
+The analysis also examined the broader material groups to investigate how different types of waste contribute to overall waste stream. Patterns are identifiable by looking beyond individual categories. As previously alluded to, among ten largest categories food and paper related materials are the most common with food at approximately 34.5% and paper at 23.0%.
+
+```{r}
+# Bar chart of the top 10 residential waste categories
+ggplot(
+  top_10_waste,
+  aes(
+    x = reorder(material_category, aggregate_percent),
+    y = aggregate_percent
+  )
+) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "Top 10 Categories in NYC Residential Waste",
+    x = "Material Category",
+    y = "Share of Residential Waste (%)"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Calculate the total percentage for each material group
+material_group_totals <- main_sort_residential %>%
+  group_by(material_group) %>%
+  summarise(
+    total_percent = sum(aggregate_percent, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_percent))
+
+# Display material group totals
+material_group_totals
+```
+
+## 4.3 More Detailed Material Categories
+
+The additional detail afforded by the Subsort dataset helped provide a basis for examining the types of materials that contribute to residential waste. Overall, it echoed the analysis of the Main Sort dataset, with food waste, paper, and other organic materials as important contributors to NYC's residential waste stream. These patterns provide the foundation for the more detailed comparisons of waste management outcomes in the next section.
+
+```{r}
+# Identify the available Subsort columns
+names(subsort_residential)
+
+# Rank the detailed Subsort categories
+top_subsort <- subsort_residential %>%
+  arrange(desc(aggregate_percent)) %>%
+  slice_head(n = 15)
+
+# Examine the top detailed categories
+top_subsort %>%
+  select(where(is.character), aggregate_percent)
+```
+
+
+# 5. Results and Analysis
+
+## 5.1 The Largest Contributors to Residential Waste
+
+Once again, the analysis found that a small number of material categories accounted for most of NYC’s residential waste. Loose being the largest category at 14.5% followed by Soiled Paper/Waxed OCC at 8.7%, Plain OCC/Kraft at 7.2%, Mixed Low Grade at 7.1%, and Yard Waste at 5.7%. These findings are important because they identify a specific area where waste diversion efforts can have the biggest impact. For example improving the recovery of recyclable paper and cardboard would address materials that make up a considerable portion of the residential waste stream.
+
+```{r}
+# Rank residential waste categories
+waste_ranked <- main_sort_residential %>%
+  arrange(desc(aggregate_percent))
+
+# Calculate the combined share of the top five and top ten
+top_five_share <- waste_ranked %>%
+  slice_head(n = 5) %>%
+  summarise(total = sum(aggregate_percent, na.rm = TRUE))
+
+top_ten_share <- waste_ranked %>%
+  slice_head(n = 10) %>%
+  summarise(total = sum(aggregate_percent, na.rm = TRUE))
+
+# Display the results
+top_five_share
+top_ten_share
+```
+
+## 5.2 The Role of Organic and Paper Materials 
+
+A closer look at the ten largest categories displays the importance of organic and paper related materials. As mentioned before, organic materials accounted for approximately 34.5% of the combined share represented by the largest ten categories, with paper related materials account for about 23.0%. These findings suggest that household waste management should not focus exclusively on traditional recyclable containers. Food scraps and yard waste should be taken into greater account, and also have their own collection and processing method.  
+
+```{r}
+
+# Select the top ten categories and their waste stream percentages
+top_ten_streams <- waste_ranked %>%
+  slice_head(n = 10) %>%
+  select(
+    material_category,
+    aggregate_percent,
+    refuse_percent,
+    mgp_metal_glass_plastic_percent,
+    paper_percent,
+    organics_percent
+  )
+
+# Display the comparison
+top_ten_streams
+
+```
+
+```{r}
+# Reshape the stream data for visualization
+stream_comparison <- top_ten_streams %>%
+  select(
+    material_category,
+    refuse_percent,
+    mgp_metal_glass_plastic_percent,
+    paper_percent,
+    organics_percent
+  ) %>%
+  pivot_longer(
+    cols = ends_with("_percent"),
+    names_to = "waste_stream",
+    values_to = "percentage"
+  )
+
+# Compare categories across waste streams
+ggplot(
+  stream_comparison,
+  aes(
+    x = reorder(material_category, percentage),
+    y = percentage,
+    fill = waste_stream
+  )
+) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  labs(
+    title = "Waste Stream Distribution Among the Top 10 Categories",
+    x = "Material Category",
+    y = "Percentage",
+    fill = "Waste Stream"
+  ) +
+  theme_minimal()
+```
+
+## 5.3 Differences in Waste Management Outcomes
+
+The waste characterization data also provide information about how materials are distributed across refuse, paper, metal, glass, plastic, and organics streams. These distinctions show that materials do not all enter the same collection stream.
+
+The collection and diversion data from the Refuse and Recycling Statistics give additional context about how NYC manages waste through their disposal and diversion programs. However, the waste composition percentages and annual collection statistics measure different aspects of the waste system. The composition data describes the materials found in the waste stream, while the annual statistics describe the quantities collected by the city. This difference is important to note when interpreting the results. A material’s presence in the waste stream does not automatically indicate whether it was successfully recycled or composted. Additionally, the overall diversion rate cannot establish the individual recovery rate of every category.
+
+```{r}
+# Display the top ten categories
+top_ten_streams %>%
+  select(material_category, aggregate_percent)
+```
+
+## 5.4 Overall Findings
+
+Overall, the results show that food, organic materials, paper, and cardboard are major contributors to NYC residential waste. This relatively small number of material categories represent significant opportunities to dramatically improve NYC’s collection system, and in turn, improve its diversion system as well. The findings also highlight the importance of assessing the waste composition of the city in addition to the collection and diversion statistics. In doing so one will not only understand what residents discard, but also how those materials are collected, separated, and diverted.  Both are equally important too the evaluation of the city’s waste management system.
+
+
+# 6. Discussion and Limitations
+
+## 6.1 Implication for NYC Waste Management
+
+The findings of this analysis suggest that improving residential waste management in NYC requires attention to the materials that make up the largest portion of household waste. This creates opportunities to reduce the amount of waste sent for disposal through better waste prevention, recycling, and organics collection. Food waste is particularly important, being the largest individual category. There is a potential opportunity to encourage households to prevent unnecessary food disposal and introduce new programs for organic waste. A collection system for organic waste that starts in the home could reduce disposal and increase diversion.  For paper and cardboard, existing collection methods can be improved by reducing contamination as much as possible. Ultimately, effective waste management also depends on collection access, participation, sorting, practices, contamination levels, and the accessibility of processing facilities. Therefore, reducing waste generation and improving the systems that collect it deserve an equal amount of attention.
+
+## 6.2 Connection to Environmental Pollution
+
+These findings contribute to the team's broader research question relating to how waste generation and management contribute to environmental pollution in NYC. Identifying the materials that make up residential waste helps establish which categories should receive attention when evaluating the city’s current system. The environmental problems caused by the disposal of large amounts of waste is well documented, and successfully recycling/diverting is important to mitigating this reality. 
+
+## 6.3 Limitations of the Data
+
+There are several limitations of the data in this analysis that must be considered. 
+
+First, the DSNY waste characterization study was conducted during Fall 2022 and Spring 2023. Due to this, the observation might not exactly reflect the realities of waste management today. Even so, they provide an insightful picture of NYC’s general waste landscape.
+
+Second, this analysis focuses on annual, citywide residential data. It is most relevant to households and does not consider schools, NYCHA properties, and street garbage bins. Therefore, it is not a complete representation of all waste across NYC.
+
+Finally, the waste management data and annual collection statistics measure different aspects of waste management. While individual categories are listed in the composition, the same cannot be said for the waste management data. This greatly limits comparisons between the outcomes of specific materials.
+
+## 6.4 Opportunities for Future Research
+
+Future research could build upon these findings by examining changes in residential waste composition over the course of several years and comparing patterns across different areas in NYC. The amount of citizens participating in recycling could also be analyzed. Researching the relationship between waste data and the amount of emissions from processing could also help create a better understanding of how management can directly cause pollution.
+
+Overall, this analysis can be used as a foundation on which a more exhaustive study on the relationship between waste management and pollution can be built.
+
+
+# 7. Conclusion
+
+This analysis examined which products, materials, and packaging categories contribute most to residential waste generation and how their waste management outcomes differ. The findings show that residential waste is concentrated in a small number of categories. Loose Food was the largest single category, with yard waste and paper not far behind it. These results highlight the importance of waste diversion. Improving recycling practices and expanding organics collection would help address the largest contributors to household waste, and could ultimately help solve NYC’s waste challenges.
+
+
+
+Works Cited 
+New York City Department of Sanitation. (2023). *2023 waste characterization study: Main sort results* [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/bpea-2i5q
+
+New York City Department of Sanitation. (2023). *2023 waste characterization study: Subsort results* [Data set]. NYC Open Data. https://data.cityofnewyork.us/d/pum2-pec2
+
+New York City Department of Sanitation. (2023). *DSNY collections annual FY2023* [Annual report]. https://www.nyc.gov/assets/dsny/downloads/resources/statistics/annual-curbside-collection/dsny-collections-annual-fy2023.pdf
+
+New York City Department of Sanitation. (n.d.). *Total annual collection and diversion*. https://www.nyc.gov/site/dsny/resources/statistics/total-annual-collection-diversion.page
+
+New York City Department of Sanitation. (2023). *2023 waste characterization study* [Report]. https://www.nyc.gov/assets/dsny/downloads/resources/reports/waste-characterization-studies/2023/wcs-2023.pdf
 
