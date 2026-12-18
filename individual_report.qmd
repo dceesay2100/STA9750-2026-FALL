@@ -1,6 +1,4 @@
----
 
----
 ---
 title: "STA 9750 Individual Report"
 author: "Dembo Ceesay"
@@ -11,7 +9,7 @@ format:
     code-fold: true
     code-summary: "Show the R code"
 ---
----
+
 
 # NYC Waste Generation and Management
 
